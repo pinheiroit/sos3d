@@ -9,8 +9,8 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Sales and customer management share CustomerRegistrationDialog for consistent invoice flags and validation.
-- Customer fiscal checks share customer-fiscal.ts and resolve stored invoice flags before sales/provider writes; only admin changes flags, and self-edits accept no customer IDs or flag changes to prevent bypassing ownership.
+- Sales/customer management share CustomerRegistrationDialog for consistent invoice validation.
+- Customer fiscal rules share customer-fiscal.ts; resolve stored flags/explicit customer IDs before sales, consignment charges and provider writes. Only admin edits flags; self-edits accept no IDs/flag changes to protect ownership.
 
 - Service orders (P.A./O.S.) tables are server-only (service_role grants, no client policies); all access goes through `src/lib/service.functions.ts`, which checks ownership or admin role — keeps previous-owner and internal bench data private.
 - Service files live in the private `service-files` bucket, uploaded via signed upload URLs and read via signed URLs; history (`service_events`) is append-only.

@@ -51,6 +51,15 @@ export const manageConsignment = createServerFn({ method: 'POST' }).middleware([
   const { db } = await access(context)
   if (data.action === 'partner' && data.key !== (data.userId ? `user:${data.userId}` : `customer:${data.customerId}`)) throw new Error('Vínculo de cliente inválido.')
   if (data.action === 'settle' && new Set(data.saleIds).size !== data.saleIds.length) throw new Error('Vendas repetidas no fechamento.')
+  if (data.action === 'sale' || (data.action === 'inventory_resolve' && data.decision === 'perda_com_cobranca')) {
+    const { assertConsignmentFiscalCustomer } = await import('./customer-fiscal.server')
+    if (data.action === 'sale') await assertConsignmentFiscalCustomer(db, data.itemId)
+    else {
+      const { data: inventory, error } = await db.from('consignment_inventories').select('item_id').eq('id', data.id).single()
+      if (error || !inventory) throw new Error('Inventário não encontrado.')
+      await assertConsignmentFiscalCustomer(db, inventory.item_id)
+    }
+  }
   const { data: result, error } = await db.rpc('manage_consignment', { _action: data.action, _data: data, _actor: context.userId })
   if (error) throw new Error(error.message)
   return result

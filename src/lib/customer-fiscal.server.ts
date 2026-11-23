@@ -1,16 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/integrations/supabase/types'
-import type { FiscalCustomer } from './customer-fiscal'
+import { assertFiscalCustomer, type FiscalCustomer } from './customer-fiscal'
 type Db = SupabaseClient<Database>
-export async function currentFiscalCustomer(db: Db, userId: string | null, email?: string | null, document?: string | null) {
+export async function currentFiscalCustomer(db: Db, userId: string | null, email?: string | null, document?: string | null, customerId?: string | null) {
   let query = db.from('customers').select('*')
-  if (userId) query = query.eq('user_id', userId)
+  if (customerId) query = query.eq('id', customerId)
+  else if (userId) query = query.eq('user_id', userId)
   else if (document) query = query.eq('document', document)
   else if (email && !email.toLowerCase().endsWith('@sos3d.com.br')) query = query.ilike('email', email)
   else return null
   const result = await query.limit(1).maybeSingle()
   if (result.error) throw new Error('Não foi possível consultar o cadastro fiscal.')
   if (result.data) return result.data
+  if (customerId) throw new Error('Cliente não encontrado.')
   if (!userId) {
     if (email && !email.toLowerCase().endsWith('@sos3d.com.br')) {
       const { data, error } = await db.from('customers').select('*').ilike('email', email).limit(1).maybeSingle()
@@ -32,4 +34,17 @@ export async function currentFiscalCustomer(db: Db, userId: string | null, email
   }
   const address = (order?.shipping_address ?? {}) as FiscalCustomer
   return { ...address, requires_invoice: false, name: profile?.full_name || order?.customer_name || '', email: profile?.email || '', phone: order?.customer_phone || profile?.phone || '', document: order?.customer_document || '' }
+}
+
+/** Only called before a new consignment sale or a loss that creates a new charge. */
+export async function assertConsignmentFiscalCustomer(db: Db, itemId: string) {
+  const { data: item, error: itemError } = await db.from('consignment_items').select('shipment_id').eq('id', itemId).single()
+  if (itemError || !item) throw new Error('Item não encontrado.')
+  const { data: shipment, error: shipmentError } = await db.from('consignment_shipments').select('partner_id').eq('id', item.shipment_id).single()
+  if (shipmentError || !shipment) throw new Error('Remessa não encontrada.')
+  const { data: partner, error: partnerError } = await db.from('consignment_partners').select('user_id,customer_id').eq('id', shipment.partner_id).single()
+  if (partnerError || !partner) throw new Error('Parceiro não encontrado.')
+  const customer = await currentFiscalCustomer(db, partner.user_id, null, null, partner.customer_id)
+  if (!customer) throw new Error('Vá ao cadastro do cliente e atualize os dados antes de vender.')
+  assertFiscalCustomer(customer)
 }

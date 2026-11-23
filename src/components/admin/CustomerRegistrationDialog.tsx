@@ -82,14 +82,14 @@ export function CustomerRegistrationDialog({ form, setForm }: {
 
   return (
       <Dialog open={form !== null} onOpenChange={(open) => !open && setForm(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] flex-col overflow-hidden p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 border-b border-border p-5 pr-10">
             <DialogTitle>
               {form?.id || form?.userId ? "Editar cliente" : "Novo cliente"}
             </DialogTitle>
           </DialogHeader>
           {form && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid min-h-0 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
               <div className="flex items-center gap-3 rounded-lg border border-border bg-muted p-4 sm:col-span-2">
                 <Checkbox id="customer-requires-invoice" checked={form.requires_invoice} onCheckedChange={(checked) => setForm({ ...form, requires_invoice: checked === true })} />
                 <Label className="cursor-pointer font-semibold" htmlFor="customer-requires-invoice">Cliente precisa de nota fiscal</Label>

@@ -221,6 +221,7 @@ export const getMyCheckoutData = createServerFn({ method: "GET" })
     const fiscal = await currentFiscalCustomer(supabaseAdmin, context.userId);
     const addr = (fiscal ?? lastOrder?.shipping_address ?? {}) as Record<string, string>;
     return {
+      requires_invoice: fiscal?.requires_invoice ?? false,
       name: fiscal?.name || lastOrder?.customer_name || profile?.full_name || "",
       email: lastOrder?.customer_email || profile?.email || "",
       phone: fiscal?.phone || lastOrder?.customer_phone || profile?.phone || "",

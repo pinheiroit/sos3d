@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Conferir a regra de nota fiscal em cadastro, venda online, televendas, consignação, integração individual/lote e emissão; diferenças corrigidas, 58 testes e navegador autenticado validados sem alterar registros concluídos
 - [x] Tornar visível a opção de nota fiscal no cadastro de Clientes e membros e na venda; cadastro salvo e relido na venda, validação fiscal, limpeza do teste e tela móvel conferidos
 - [x] Adicionar opção de nota fiscal ao cliente e condicionar os dados obrigatórios à opção marcada; cadastro com apenas nome e persistência da opção validados
 - [x] Exigir cadastro fiscal completo, impedir integração e novas vendas com dados incompletos e permitir atualização do cadastro

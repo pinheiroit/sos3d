@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/integrations/supabase/types'
 import { api, ensureCustomer, ensureProduct, syncOrderToContaAzul, ContaAzulApiError } from './conta-azul-api.server'
 import { missingFiscalFields, type FiscalCustomer } from './customer-fiscal'
-import { currentFiscalCustomer } from './customer-fiscal.server'
 import { customerKey } from './conta-azul-sales'
 import { canSendSale, findCustomer, findProduct, productDifferences, type ComparisonRow, type IntegrationKind } from './conta-azul-comparison'
 
@@ -82,9 +81,9 @@ export async function integrationPanel(db: Db) {
   }
   for (const o of orders) {
     const profile = o.user_id ? profiles.find(p => p.id === o.user_id) : undefined
-    const fiscal = customers.find(c => (o.user_id && c.user_id === o.user_id) ||
-      (c.document && c.document.replace(/\D/g, '') === o.customer_document?.replace(/\D/g, '')) ||
-      (c.email && (profile?.email || o.customer_email) && !c.email.toLowerCase().endsWith('@sos3d.com.br') && c.email.toLowerCase() === (profile?.email || o.customer_email).toLowerCase()))
+    const fiscal = (o.user_id ? customers.find(c => c.user_id === o.user_id) : undefined) ??
+      (o.user_id ? undefined : customers.find(c => c.document && c.document.replace(/\D/g, '') === o.customer_document?.replace(/\D/g, ''))) ??
+      customers.find(c => c.email && (profile?.email || o.customer_email) && !c.email.toLowerCase().endsWith('@sos3d.com.br') && c.email.toLowerCase() === (profile?.email || o.customer_email).toLowerCase())
     const missing = missingFiscalFields(fiscal ?? { ...(o.shipping_address as FiscalCustomer ?? {}), phone: o.customer_phone, document: o.customer_document })
     const s = syncs.find(s => s.order_id === o.id)
     const r = salesCA.find(r => r.id === s?.external_id)

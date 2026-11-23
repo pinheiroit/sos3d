@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { buildSalePayload, customerKey, initialStock, formatDocument, paymentType, rioBrancoDate } from './conta-azul-sales'
+import { buildSalePayload, customerAddresses, customerKey, initialStock, formatDocument, paymentType, rioBrancoDate } from './conta-azul-sales'
 
 describe('Conta Azul sale mapping', () => {
+  it('omits empty optional customer addresses', () => {
+    expect(customerAddresses({ requires_invoice: false })).toEqual([])
+  })
+  it('sends a complete customer address without discarding the neighborhood', () => {
+    expect(customerAddresses({ street: 'Travessa do Canal', number: '60', neighborhood: 'Distrito Industrial', city: 'Rio Branco', state: 'AC', zip: '69920-199' })).toEqual([{ logradouro: 'Travessa do Canal', numero: '60', bairro: 'Distrito Industrial', cidade: 'Rio Branco', estado: 'AC', cep: '69920199', complemento: '', pais: 'Brasil' }])
+  })
   it('maps site payment methods to Conta Azul payment types', () => {
     expect(paymentType('pix')).toBe('PIX_PAGAMENTO_INSTANTANEO')
     expect(paymentType('cartao')).toBe('CARTAO_CREDITO')

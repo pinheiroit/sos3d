@@ -1,4 +1,10 @@
 /** Pure mapping rules from a site order to the Conta Azul "Criar venda" payload. */
+import type { FiscalCustomer } from './customer-fiscal'
+
+export function customerAddresses(customer: FiscalCustomer) {
+  if (!customer.street?.trim() || !customer.number?.trim() || !customer.neighborhood?.trim() || !customer.city?.trim() || !customer.state?.trim() || digits(customer.zip).length !== 8) return []
+  return [{ logradouro: customer.street, numero: customer.number, bairro: customer.neighborhood, cidade: customer.city, estado: customer.state, cep: digits(customer.zip), complemento: customer.complement || '', pais: 'Brasil' }]
+}
 export type SaleSituation = 'EM_ANDAMENTO' | 'APROVADO'
 
 export const digits = (value: string | null | undefined) => (value ?? '').replace(/\D/g, '')

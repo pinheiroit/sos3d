@@ -5,6 +5,9 @@ export type FiscalCustomer = {
   state?: string | null; zip?: string | null; complement?: string | null;
 }
 const digits = (value?: string | null) => (value ?? '').replace(/\D/g, '')
+export function checkoutFieldRequirements(requiresInvoice: boolean, fulfillment: 'entrega' | 'coleta') {
+  return { phone: requiresInvoice, document: requiresInvoice, address: requiresInvoice || fulfillment === 'entrega' }
+}
 export function missingFiscalFields(c: FiscalCustomer): string[] {
   if (!c.requires_invoice) return []
   const missing: string[] = []

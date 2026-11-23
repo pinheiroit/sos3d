@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { assertFiscalCustomer, missingFiscalFields } from './customer-fiscal'
+import { assertFiscalCustomer, checkoutFieldRequirements, missingFiscalFields } from './customer-fiscal'
 const complete = { requires_invoice: true, phone: '(68) 99948-4082', document: '55.891.067/0001-55', street: 'Travessa do Canal', number: '60', neighborhood: 'Distrito Industrial', city: 'Rio Branco', state: 'AC', zip: '69920-199' }
 describe('mandatory fiscal customer data', () => {
+  it('does not require fiscal data for pickup without an invoice', () => {
+    expect(checkoutFieldRequirements(false, 'coleta')).toEqual({ phone: false, document: false, address: false })
+  })
+  it('requires all fiscal data for pickup with an invoice', () => {
+    expect(checkoutFieldRequirements(true, 'coleta')).toEqual({ phone: true, document: true, address: true })
+  })
+  it('keeps the delivery address required without demanding fiscal identification', () => {
+    expect(checkoutFieldRequirements(false, 'entrega')).toEqual({ phone: false, document: false, address: true })
+  })
   it('allows missing fiscal data when the invoice flag is unchecked', () => {
     expect(missingFiscalFields({ requires_invoice: false })).toEqual([])
     expect(() => assertFiscalCustomer({ requires_invoice: false })).not.toThrow()

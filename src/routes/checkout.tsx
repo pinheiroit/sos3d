@@ -20,6 +20,7 @@ import {
 import { createOrder, getMyCheckoutData } from "@/lib/orders.functions";
 import { useSiteContent } from "@/lib/site-content";
 import { useSession } from "@/lib/session";
+import { checkoutFieldRequirements } from "@/lib/customer-fiscal";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
@@ -94,6 +95,8 @@ function CheckoutPage() {
   const { session } = useSession();
   const [entrega, setEntrega] = useState<"entrega" | "coleta">("entrega");
   const [prefilled, setPrefilled] = useState(false);
+  const [requiresInvoice, setRequiresInvoice] = useState(false);
+  const requiredFields = checkoutFieldRequirements(Boolean(session) && requiresInvoice, entrega);
 
   useEffect(() => {
     if (!session) return;
@@ -101,6 +104,7 @@ function CheckoutPage() {
     getMyCheckoutData()
       .then((d) => {
         if (!active) return;
+        setRequiresInvoice(d.requires_invoice);
         setF((prev) => ({
           nome: prev.nome || d.name,
           email: prev.email || d.email,
@@ -260,6 +264,10 @@ function CheckoutPage() {
               )
             )}
             <div className="grid gap-4 sm:grid-cols-2">
+              {session && <div className="flex items-center gap-3 rounded-lg border border-border bg-muted p-3 sm:col-span-2">
+                <Checkbox id="checkout-requires-invoice" checked={requiresInvoice} disabled />
+                <Label htmlFor="checkout-requires-invoice">Cliente precisa de nota fiscal</Label>
+              </div>}
               <div>
                 <Label htmlFor="nome">Nome completo</Label>
                 <Input id="nome" required className="mt-2" autoComplete="name"  value={f.nome} onChange={set("nome")} />
@@ -270,11 +278,11 @@ function CheckoutPage() {
               </div>
               <div>
                 <Label htmlFor="doc">CPF / CNPJ</Label>
-                <Input id="doc" required className="mt-2"  value={f.doc} onChange={set("doc")} />
+                <Input id="doc" required={requiredFields.document} className="mt-2"  value={f.doc} onChange={set("doc")} />
               </div>
               <div>
                 <Label htmlFor="tel">Telefone</Label>
-                <Input id="tel" required className="mt-2" autoComplete="tel"  value={f.tel} onChange={set("tel")} />
+                <Input id="tel" required={requiredFields.phone} className="mt-2" autoComplete="tel"  value={f.tel} onChange={set("tel")} />
               </div>
             </div>
           </fieldset>
@@ -307,27 +315,27 @@ function CheckoutPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="sm:col-span-1">
                 <Label htmlFor="cep">CEP</Label>
-                <Input id="cep" required className="mt-2" autoComplete="postal-code"  value={f.cep} onChange={set("cep")} />
+                <Input id="cep" required={requiredFields.address} className="mt-2" autoComplete="postal-code"  value={f.cep} onChange={set("cep")} />
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="rua">Endereço</Label>
-                <Input id="rua" required className="mt-2" autoComplete="street-address"  value={f.rua} onChange={set("rua")} />
+                <Input id="rua" required={requiredFields.address} className="mt-2" autoComplete="street-address"  value={f.rua} onChange={set("rua")} />
               </div>
               <div>
                 <Label htmlFor="num">Número</Label>
-                <Input id="num" required className="mt-2"  value={f.num} onChange={set("num")} />
+                <Input id="num" required={requiredFields.address} className="mt-2"  value={f.num} onChange={set("num")} />
               </div>
               <div>
                 <Label htmlFor="bairro">Bairro</Label>
-                <Input id="bairro" required className="mt-2" value={f.bairro} onChange={set("bairro")} />
+                <Input id="bairro" required={requiredFields.address} className="mt-2" value={f.bairro} onChange={set("bairro")} />
               </div>
               <div>
                 <Label htmlFor="cidade">Cidade</Label>
-                <Input id="cidade" required className="mt-2"  value={f.cidade} onChange={set("cidade")} />
+                <Input id="cidade" required={requiredFields.address} className="mt-2"  value={f.cidade} onChange={set("cidade")} />
               </div>
               <div>
                 <Label htmlFor="uf">Estado</Label>
-                <Input id="uf" required className="mt-2"  value={f.uf} onChange={set("uf")} />
+                <Input id="uf" required={requiredFields.address} className="mt-2"  value={f.uf} onChange={set("uf")} />
               </div>
             </div>
             <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
