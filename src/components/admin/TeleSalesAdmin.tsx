@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe, Headset, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,6 +27,7 @@ import {
 } from "@/lib/admin.functions";
 
 type CustomerForm = {
+  requires_invoice: boolean;
   id?: string | undefined;
   userId?: string | undefined;
   name: string;
@@ -43,6 +45,7 @@ type CustomerForm = {
 };
 
 const emptyCustomer: CustomerForm = {
+  requires_invoice: false,
   name: "",
   email: "",
   phone: "",
@@ -116,6 +119,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
 
   function toForm(c: UnifiedCustomer): CustomerForm {
     return {
+      requires_invoice: c.requires_invoice,
       id: c.customerId ?? undefined,
       userId: c.userId ?? undefined,
       name: c.name,
@@ -208,6 +212,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
       customerId: selectedCustomer.customerId ?? undefined,
       userId: selectedCustomer.userId ?? undefined,
       customer: {
+        requires_invoice: selectedCustomer.requires_invoice,
         name: selectedCustomer.name,
         email: selectedCustomer.email,
         phone: selectedCustomer.phone,
@@ -519,6 +524,10 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
           </DialogHeader>
           {form && (
             <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex items-center gap-3 sm:col-span-2">
+                <Checkbox id="customer-requires-invoice" checked={form.requires_invoice} onCheckedChange={(checked) => setForm({ ...form, requires_invoice: checked === true })} />
+                <Label htmlFor="customer-requires-invoice">Cliente precisa de nota fiscal</Label>
+              </div>
               <div className="sm:col-span-2">
                 <Label>Nome*</Label>
                 <Input
@@ -542,7 +551,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 )}
               </div>
               <div>
-                <Label>Telefone*</Label>
+                <Label>Telefone{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.phone}
@@ -550,7 +559,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div>
-                <Label>CPF / CNPJ*</Label>
+                <Label>CPF / CNPJ{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.document}
@@ -558,7 +567,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div>
-                <Label>CEP*</Label>
+                <Label>CEP{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.zip}
@@ -566,7 +575,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div className="sm:col-span-2">
-                <Label>Endereço*</Label>
+                <Label>Endereço{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.street}
@@ -574,7 +583,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div>
-                <Label>Número*</Label>
+                <Label>Número{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.number}
@@ -582,8 +591,8 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div>
-                <Label>Bairro*</Label>
-                <Input className="mt-1" required value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} />
+                <Label>Bairro{form.requires_invoice ? '*' : ''}</Label>
+                <Input className="mt-1" required={form.requires_invoice} value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} />
               </div>
               <div>
                 <Label>Complemento</Label>
@@ -594,7 +603,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div>
-                <Label>Cidade*</Label>
+                <Label>Cidade{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.city}
@@ -602,7 +611,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 />
               </div>
               <div>
-                <Label>Estado*</Label>
+                <Label>Estado{form.requires_invoice ? '*' : ''}</Label>
                 <Input
                   className="mt-1"
                   value={form.state}

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { assertFiscalCustomer, missingFiscalFields } from './customer-fiscal'
-const complete = { phone: '(68) 99948-4082', document: '55.891.067/0001-55', street: 'Travessa do Canal', number: '60', neighborhood: 'Distrito Industrial', city: 'Rio Branco', state: 'AC', zip: '69920-199' }
+const complete = { requires_invoice: true, phone: '(68) 99948-4082', document: '55.891.067/0001-55', street: 'Travessa do Canal', number: '60', neighborhood: 'Distrito Industrial', city: 'Rio Branco', state: 'AC', zip: '69920-199' }
 describe('mandatory fiscal customer data', () => {
+  it('allows missing fiscal data when the invoice flag is unchecked', () => {
+    expect(missingFiscalFields({ requires_invoice: false })).toEqual([])
+    expect(() => assertFiscalCustomer({ requires_invoice: false })).not.toThrow()
+  })
+  it('requires fiscal data when the invoice flag is checked', () => {
+    expect(missingFiscalFields({ requires_invoice: true })).toEqual(['Telefone', 'CPF / CNPJ', 'Endereço', 'Número', 'Bairro', 'Cidade', 'Estado', 'CEP'])
+    expect(() => assertFiscalCustomer({ requires_invoice: true })).toThrow('Cadastro fiscal incompleto')
+  })
   for (const [key,label] of [['phone','Telefone'],['document','CPF / CNPJ'],['street','Endereço'],['neighborhood','Bairro'],['city','Cidade'],['zip','CEP']] as const) {
     it(`blocks sales and integration without ${key}`, () => {
       expect(missingFiscalFields({ ...complete, [key]: '' })).toContain(label)

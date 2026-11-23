@@ -807,6 +807,7 @@ export const processNfeStockEntry = createServerFn({ method: "POST" })
 // ============================ Televendas ============================
 
 const customerSchema = z.object({
+  requires_invoice: z.boolean().default(false),
   id: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
   name: z.string().trim().min(2).max(120),
@@ -825,6 +826,7 @@ const customerSchema = z.object({
 
 /** Cliente unificado: ficha de televendas e/ou conta criada no site. */
 export type UnifiedCustomer = {
+  requires_invoice: boolean;
   key: string;
   customerId: string | null;
   userId: string | null;
@@ -903,6 +905,7 @@ export const listCustomers = createServerFn({ method: "GET" })
         userId: p.id,
         source: "site",
         isMember: members.has(p.id),
+        requires_invoice: row?.requires_invoice ?? false,
         name: pick(row?.name, p.full_name, order?.customer_name, p.email?.split("@")[0]) || "Cliente",
         email: pick(p.email, row?.email),
         phone: pick(row?.phone, order?.customer_phone, p.phone),
@@ -925,6 +928,7 @@ export const listCustomers = createServerFn({ method: "GET" })
         userId: null,
         source: "televendas",
         isMember: false,
+        requires_invoice: c.requires_invoice,
         name: c.name,
         email: c.email,
         phone: c.phone,
@@ -1049,7 +1053,7 @@ export const createSalesOrder = createServerFn({ method: "POST" })
       : await currentFiscalCustomer(db, data.userId ?? null, data.customer.email, data.customer.document);
     if (stored) {
       assertFiscalCustomer(stored);
-      data.customer = { ...data.customer, name: stored.name, email: stored.email, phone: stored.phone, document: stored.document,
+      data.customer = { ...data.customer, requires_invoice: stored.requires_invoice ?? false, name: stored.name, email: stored.email, phone: stored.phone, document: stored.document,
         zip: stored.zip ?? "", street: stored.street ?? "", neighborhood: stored.neighborhood ?? "", number: stored.number ?? "",
         complement: stored.complement ?? "", city: stored.city ?? "", state: stored.state ?? "" };
     }

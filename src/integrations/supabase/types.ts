@@ -794,6 +794,7 @@ export type Database = {
           notes: string
           number: string
           phone: string
+          requires_invoice: boolean
           state: string
           street: string
           updated_at: string
@@ -812,6 +813,7 @@ export type Database = {
           notes?: string
           number?: string
           phone?: string
+          requires_invoice?: boolean
           state?: string
           street?: string
           updated_at?: string
@@ -830,6 +832,7 @@ export type Database = {
           notes?: string
           number?: string
           phone?: string
+          requires_invoice?: boolean
           state?: string
           street?: string
           updated_at?: string

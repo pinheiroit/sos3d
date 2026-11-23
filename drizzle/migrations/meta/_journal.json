@@ -134,6 +134,13 @@
       "when": 1794783101359,
       "tag": "0018_customer_fiscal_neighborhood",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795440277659,
+      "tag": "0019_customer_requires_invoice",
+      "breakpoints": true
     }
   ]
 }

@@ -31,5 +31,5 @@ export async function currentFiscalCustomer(db: Db, userId: string | null, email
     if (linked) return linked
   }
   const address = (order?.shipping_address ?? {}) as FiscalCustomer
-  return { ...address, name: profile?.full_name || order?.customer_name || '', email: profile?.email || '', phone: order?.customer_phone || profile?.phone || '', document: order?.customer_document || '' }
+  return { ...address, requires_invoice: false, name: profile?.full_name || order?.customer_name || '', email: profile?.email || '', phone: order?.customer_phone || profile?.phone || '', document: order?.customer_document || '' }
 }

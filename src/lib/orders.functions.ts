@@ -43,7 +43,7 @@ export const createOrder = createServerFn({ method: "POST" })
     // Existing accounts must correct their customer record, not bypass it with checkout input.
     const existing = await currentFiscalCustomer(supabaseAdmin, userId, data.customer.email, data.customer.document);
     if (existing) assertFiscalCustomer(existing);
-    assertFiscalCustomer({ ...data.customer, ...data.address });
+    assertFiscalCustomer({ ...data.customer, ...data.address, requires_invoice: existing?.requires_invoice ?? false });
 
     const slugs = data.items.map((i) => i.slug);
     const [{ data: rows, error }, settings] = await Promise.all([

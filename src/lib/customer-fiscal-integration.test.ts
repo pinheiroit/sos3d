@@ -8,7 +8,7 @@ describe('integration fiscal gate', () => {
     const queried: string[] = []
     const db = { from: (table: string) => {
       queried.push(table)
-      const chain = { select: () => chain, eq: () => chain, limit: () => chain, maybeSingle: async () => ({ data: { phone: '68999484082', document: '55891067000155', street: 'Travessa do Canal', number: '60', neighborhood: '', city: 'Rio Branco', state: 'AC', zip: '69920199' }, error: null }) }
+      const chain = { select: () => chain, eq: () => chain, limit: () => chain, maybeSingle: async () => ({ data: { requires_invoice: true, phone: '68999484082', document: '55891067000155', street: 'Travessa do Canal', number: '60', neighborhood: '', city: 'Rio Branco', state: 'AC', zip: '69920199' }, error: null }) }
       return chain
     } } as unknown as SupabaseClient<Database>
     const fetchSpy = vi.spyOn(globalThis, 'fetch')

@@ -1,0 +1,1 @@
+ALTER TABLE public.customers ADD COLUMN requires_invoice boolean NOT NULL DEFAULT false;

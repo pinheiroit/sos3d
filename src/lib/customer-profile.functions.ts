@@ -21,14 +21,17 @@ export const saveMyFiscalProfile = createServerFn({ method: 'POST' })
     state: z.string().trim().max(60), complement: z.string().trim().max(120).default(''),
   }).parse(input))
   .handler(async ({ context, data }) => {
-    assertFiscalCustomer(data)
     const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server')
     const { data: profile, error } = await db.from('profiles').select('email').eq('id', context.userId).single()
     if (error || !profile?.email) throw new Error('Cadastro da conta não encontrado.')
+    const { currentFiscalCustomer } = await import('./customer-fiscal.server')
+    const existing = await currentFiscalCustomer(db, context.userId)
+    const requires_invoice = existing?.requires_invoice ?? false
+    assertFiscalCustomer({ ...data, requires_invoice })
     const { data: row, error: readError } = await db.from('customers').select('id').eq('user_id', context.userId).limit(1).maybeSingle()
     if (readError) throw new Error('Não foi possível consultar o cadastro.')
     // Only a row owned by the session can be changed; never accept a customer ID from the browser.
-    const values = { ...data, email: profile.email, user_id: context.userId, updated_at: new Date().toISOString() }
+    const values = { ...data, requires_invoice, email: profile.email, user_id: context.userId, updated_at: new Date().toISOString() }
     const saved = row ? await db.from('customers').update(values).eq('id', row.id).eq('user_id', context.userId) : await db.from('customers').insert(values)
     if (saved.error) throw new Error('Não foi possível salvar o cadastro.')
     return { ok: true }

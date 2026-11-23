@@ -1,10 +1,12 @@
 export type FiscalCustomer = {
+  requires_invoice?: boolean;
   phone?: string | null; document?: string | null; street?: string | null;
   number?: string | null; neighborhood?: string | null; city?: string | null;
   state?: string | null; zip?: string | null; complement?: string | null;
 }
 const digits = (value?: string | null) => (value ?? '').replace(/\D/g, '')
 export function missingFiscalFields(c: FiscalCustomer): string[] {
+  if (!c.requires_invoice) return []
   const missing: string[] = []
   if (!/^\d{10,13}$/.test(digits(c.phone))) missing.push('Telefone')
   if (![11,14].includes(digits(c.document).length) || /^(\d)\1+$/.test(digits(c.document))) missing.push('CPF / CNPJ')
