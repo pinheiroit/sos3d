@@ -72,6 +72,7 @@ import { ProductsImport } from "@/components/admin/ProductsImport";
 import { ProductPhotosAdmin } from "@/components/admin/ProductPhotosAdmin";
 import { NfeImport } from "@/components/admin/NfeImport";
 import { NfeEmissao } from "@/components/admin/NfeEmissao";
+import { CustomerRegistrationDialog, customerToForm, emptyCustomer, type CustomerForm } from "@/components/admin/CustomerRegistrationDialog";
 import { TeleSalesAdmin } from "@/components/admin/TeleSalesAdmin";
 import { OrderEditDialog, type EditableOrder } from "@/components/admin/OrderEditDialog";
 import { StockWithdrawalAdmin } from "@/components/admin/StockWithdrawalAdmin";
@@ -369,6 +370,7 @@ function AdminPage() {
   const [stockSearch, setStockSearch] = useState("");
   const [stockView, setStockView] = useState<"all" | "low" | "out">("all");
   const [form, setForm] = useState<FormState | null>(null);
+  const [customerForm, setCustomerForm] = useState<CustomerForm | null>(null);
   const [memberForm, setMemberForm] = useState<MemberForm | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [memberView, setMemberView] = useState<
@@ -1458,7 +1460,7 @@ function AdminPage() {
         </TabsContent>
 
         <TabsContent value="membros" className="mt-6 space-y-3">
-          <div className="flex justify-end"><Button variant="outline" onClick={() => selectSection('consignacao')}><Boxes className="size-4" />Habilitar clientes para consignação</Button></div>
+          <div className="flex flex-wrap justify-end gap-2"><Button variant="cta" onClick={() => setCustomerForm({ ...emptyCustomer })}><Plus className="size-4" />Novo cliente</Button><Button variant="outline" onClick={() => selectSection('consignacao')}><Boxes className="size-4" />Habilitar clientes para consignação</Button></div>
           {(() => {
             const profiles = data?.profiles ?? [];
             const activeIds = new Set(
@@ -1547,6 +1549,7 @@ function AdminPage() {
               .map((x) => x.printer_model_id);
             const isAdminUser = (data?.adminIds ?? []).includes(profile.id);
             const isSellerUser = (data?.sellerIds ?? []).includes(profile.id);
+            const fiscalCustomer = (unifiedCustomers.data ?? []).find((c) => c.userId === profile.id);
             const isSelf = data?.currentUserId === profile.id;
             const toggleModel = (id: string, checked: boolean) => {
               const next = checked
@@ -1574,6 +1577,9 @@ function AdminPage() {
                   ) : (
                     <Badge variant="secondary">Cliente</Badge>
                   )}
+                  <Badge variant={fiscalCustomer?.requires_invoice ? "default" : "outline"}>
+                    {fiscalCustomer?.requires_invoice ? "Precisa de nota fiscal" : "Não precisa de nota fiscal"}
+                  </Badge>
                   {isAdminUser && (
                     <Badge className="bg-tech text-primary-foreground">
                       <ShieldCheck className="mr-1 h-3 w-3" /> Administrador
@@ -1671,6 +1677,9 @@ function AdminPage() {
                     <span className="text-xs text-muted-foreground">Vendedor</span>
                   </div>
                   <div className="flex flex-col gap-2">
+                    <Button variant="outline" size="sm" disabled={!fiscalCustomer} onClick={() => {
+                      if (fiscalCustomer) setCustomerForm(customerToForm(fiscalCustomer));
+                    }}><Pencil className="mr-2 size-4" /> Editar cadastro</Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -1686,7 +1695,7 @@ function AdminPage() {
                         })
                       }
                     >
-                      <Pencil className="mr-2 h-4 w-4" /> Editar cadastro
+                      <Pencil className="mr-2 h-4 w-4" /> Conta e acesso
                     </Button>
                     <Button
                       type="button"
@@ -1729,6 +1738,12 @@ function AdminPage() {
                   <div className="flex flex-wrap items-start gap-4">
                     <Badge variant="secondary">Cliente</Badge>
                     <Badge variant="outline">Televendas</Badge>
+                    <Badge variant={c.requires_invoice ? "default" : "outline"}>
+                      {c.requires_invoice ? "Precisa de nota fiscal" : "Não precisa de nota fiscal"}
+                    </Badge>
+                    <Button variant="outline" size="sm" onClick={() => setCustomerForm(customerToForm(c))}>
+                      <Pencil className="mr-2 size-4" /> Editar cadastro
+                    </Button>
                     <p className="max-w-xs text-xs text-muted-foreground">
                       Sem conta no site. Para virar membro, precisa criar a conta
                       {c.email ? " com este e-mail" : ""}.
@@ -1749,6 +1764,7 @@ function AdminPage() {
           )}
 
 
+          <CustomerRegistrationDialog form={customerForm} setForm={setCustomerForm} />
           <Dialog open={Boolean(sellerForm)} onOpenChange={(open) => !open && setSellerForm(null)}>
             <DialogContent className="max-w-lg">
               <DialogHeader>

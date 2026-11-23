@@ -1,14 +1,13 @@
+import { CustomerRegistrationDialog, customerToForm, emptyCustomer, type CustomerForm } from "./CustomerRegistrationDialog";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe, Headset, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -22,43 +21,8 @@ import {
   createSalesOrder,
   deleteCustomer,
   listCustomers,
-  saveCustomer,
   type UnifiedCustomer,
 } from "@/lib/admin.functions";
-
-type CustomerForm = {
-  requires_invoice: boolean;
-  id?: string | undefined;
-  userId?: string | undefined;
-  name: string;
-  email: string;
-  phone: string;
-  document: string;
-  zip: string;
-  street: string;
-  neighborhood: string;
-  number: string;
-  complement: string;
-  city: string;
-  state: string;
-  notes: string;
-};
-
-const emptyCustomer: CustomerForm = {
-  requires_invoice: false,
-  name: "",
-  email: "",
-  phone: "",
-  document: "",
-  zip: "",
-  street: "",
-  neighborhood: "",
-  number: "",
-  complement: "",
-  city: "",
-  state: "",
-  notes: "",
-};
 
 type ProductOption = {
   slug: string;
@@ -117,26 +81,6 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
 
   const selectedCustomer = rows.find((c) => c.key === selectedCustomerId) ?? null;
 
-  function toForm(c: UnifiedCustomer): CustomerForm {
-    return {
-      requires_invoice: c.requires_invoice,
-      id: c.customerId ?? undefined,
-      userId: c.userId ?? undefined,
-      name: c.name,
-      email: c.email,
-      phone: c.phone,
-      document: c.document,
-      zip: c.zip,
-      street: c.street,
-      neighborhood: c.neighborhood,
-      number: c.number,
-      complement: c.complement,
-      city: c.city,
-      state: c.state,
-      notes: c.notes,
-    };
-  }
-
   const productMatches = useMemo(() => {
     const q = normalize(productSearch.trim());
     if (!q) return [];
@@ -149,16 +93,6 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
     .map((i) => ({ ...i, product: products.find((p) => p.slug === i.slug) }))
     .filter((i) => i.product);
   const subtotal = cart.reduce((s, i) => s + (i.product?.price ?? 0) * i.qty, 0);
-
-  const saveCustomerMutation = useMutation({
-    mutationFn: (values: CustomerForm) => saveCustomer({ data: values } as never),
-    onSuccess: () => {
-      toast.success("Cliente salvo");
-      setForm(null);
-      void queryClient.invalidateQueries({ queryKey: ["admin-customers"] });
-    },
-    onError: (e: Error) => toast.error("Erro ao salvar cliente", { description: e.message }),
-  });
 
   const removeCustomerMutation = useMutation({
     mutationFn: (id: string) => deleteCustomer({ data: { id } } as never),
@@ -201,7 +135,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
     const missing = missingFiscalFields(selectedCustomer);
     if (missing.length) {
       toast.error("Atualize o cadastro do cliente antes de vender", { description: missing.join(", ") });
-      setForm(toForm(selectedCustomer));
+      setForm(customerToForm(selectedCustomer));
       return;
     }
     if (items.length === 0) {
@@ -296,6 +230,9 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                         <Headset className="h-3 w-3" /> Televendas
                       </Badge>
                     )}
+                    <Badge variant={c.requires_invoice ? "default" : "outline"}>
+                      {c.requires_invoice ? "Precisa de nota fiscal" : "Não precisa de nota fiscal"}
+                    </Badge>
                     {c.isMember && (
                       <Badge variant="outline" className="text-[10px]">
                         Membro
@@ -313,7 +250,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                     onClick={() => {
                       if (missingFiscalFields(c).length) {
                         toast.error("Vá ao cadastro do cliente e atualize os dados fiscais", { description: missingFiscalFields(c).join(", ") });
-                        setForm(toForm(c));
+                        setForm(customerToForm(c));
                         return;
                       }
                       setSelectedCustomerId(c.key);
@@ -325,7 +262,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                     size="icon"
                     variant="ghost"
                     aria-label="Editar cliente"
-                    onClick={() => setForm(toForm(c))}
+                    onClick={() => setForm(customerToForm(c))}
                   >
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -361,6 +298,16 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
             : "Selecione um cliente na lista ao lado."}
         </p>
 
+        {selectedCustomer && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-y border-border py-3">
+            <Badge variant={selectedCustomer.requires_invoice ? "default" : "outline"}>
+              {selectedCustomer.requires_invoice ? "Cliente precisa de nota fiscal" : "Cliente não precisa de nota fiscal"}
+            </Badge>
+            <Button size="sm" variant="outline" onClick={() => setForm(customerToForm(selectedCustomer))}>
+              <Pencil className="mr-2 size-4" /> Editar cadastro / nota fiscal
+            </Button>
+          </div>
+        )}
         <div className="mt-4">
           <Label>Adicionar produto</Label>
           <Input
@@ -515,138 +462,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
         </div>
       </section>
 
-      <Dialog open={form !== null} onOpenChange={(open) => !open && setForm(null)}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {form?.id || form?.userId ? "Editar cliente" : "Novo cliente"}
-            </DialogTitle>
-          </DialogHeader>
-          {form && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex items-center gap-3 sm:col-span-2">
-                <Checkbox id="customer-requires-invoice" checked={form.requires_invoice} onCheckedChange={(checked) => setForm({ ...form, requires_invoice: checked === true })} />
-                <Label htmlFor="customer-requires-invoice">Cliente precisa de nota fiscal</Label>
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Nome*</Label>
-                <Input
-                  className="mt-1"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>E-mail</Label>
-                <Input
-                  className="mt-1"
-                  value={form.email}
-                  disabled={Boolean(form.userId)}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
-                {form.userId && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    E-mail de login da conta no site.
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label>Telefone{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>CPF / CNPJ{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.document}
-                  onChange={(e) => setForm({ ...form, document: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>CEP{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.zip}
-                  onChange={(e) => setForm({ ...form, zip: e.target.value })}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Endereço{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.street}
-                  onChange={(e) => setForm({ ...form, street: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>Número{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.number}
-                  onChange={(e) => setForm({ ...form, number: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>Bairro{form.requires_invoice ? '*' : ''}</Label>
-                <Input className="mt-1" required={form.requires_invoice} value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} />
-              </div>
-              <div>
-                <Label>Complemento</Label>
-                <Input
-                  className="mt-1"
-                  value={form.complement}
-                  onChange={(e) => setForm({ ...form, complement: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>Cidade{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>Estado{form.requires_invoice ? '*' : ''}</Label>
-                <Input
-                  className="mt-1"
-                  value={form.state}
-                  onChange={(e) => setForm({ ...form, state: e.target.value })}
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <Label>Observações</Label>
-                <Textarea
-                  className="mt-1"
-                  rows={2}
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                />
-              </div>
-              <div className="flex justify-end gap-2 sm:col-span-2">
-                <Button variant="outline" onClick={() => setForm(null)}>
-                  Cancelar
-                </Button>
-                <Button
-                  variant="cta"
-                  disabled={saveCustomerMutation.isPending}
-                  onClick={() => {
-                    const missing = missingFiscalFields(form);
-                    if (missing.length) { toast.error("Dados obrigatórios para nota fiscal", { description: missing.join(", ") }); return; }
-                    saveCustomerMutation.mutate(form);
-                  }}
-                >
-                  Salvar
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <CustomerRegistrationDialog form={form} setForm={setForm} />
 
     </div>
   );
