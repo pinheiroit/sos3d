@@ -141,6 +141,13 @@
       "when": 1795440277659,
       "tag": "0019_customer_requires_invoice",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795790763804,
+      "tag": "0020_add_order_sales_seller",
+      "breakpoints": true
     }
   ]
 }

@@ -1069,14 +1069,17 @@ export const createSalesOrder = createServerFn({ method: "POST" })
 
 
     const slugs = data.items.map((i) => i.slug);
-    const [{ data: rows, error }, settings] = await Promise.all([
+    const [{ data: rows, error }, settings, sellerProfile] = await Promise.all([
       db
         .from("products")
         .select("id, slug, name, brand, category, price, stock, active, installments")
         .in("slug", slugs),
       db.from("site_settings").select("value").eq("key", "pricing").maybeSingle(),
+      db.from("profiles").select("full_name, email").eq("id", context.userId).maybeSingle(),
     ]);
     if (error) throw new Error(error.message);
+    if (sellerProfile.error) throw new Error(sellerProfile.error.message);
+    const sellerName = sellerProfile.data?.full_name?.trim() || sellerProfile.data?.email || "Vendedor";
 
     const {
       normalizeRules,
@@ -1142,6 +1145,8 @@ export const createSalesOrder = createServerFn({ method: "POST" })
       .insert({
         // Pedido de cliente com conta no site aparece em "Meus pedidos" dele.
         user_id: data.userId ?? null,
+        seller_id: context.userId,
+        seller_name: sellerName,
         customer_name: data.customer.name,
         customer_email: data.customer.email || "televendas@sos3d.com.br",
         customer_phone: data.customer.phone || null,

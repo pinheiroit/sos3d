@@ -57,11 +57,13 @@ import {
   orderChannel,
   orderCity,
   orderDelivery,
+  orderSeller,
   paymentLabels,
   percentChange,
   periodLabels,
   previousRange,
   resolveRange,
+  sellerBreakdown,
   statusLabels,
   timeline,
   topCustomers,
@@ -124,6 +126,14 @@ export function SalesFiltersBar({
     () => [...new Set(orders.map((o) => o.customer_name.trim()).filter(Boolean))].sort(),
     [orders],
   );
+  const sellerOptions = useMemo(() => {
+    const sellers = new Map<string, string>();
+    for (const order of orders) {
+      const seller = orderSeller(order);
+      sellers.set(seller.key, seller.label);
+    }
+    return [...sellers].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+  }, [orders]);
   const subs = lookups.subcategories.filter(
     (s) => filters.category === "all" || s.category === filters.category,
   );
@@ -157,6 +167,7 @@ export function SalesFiltersBar({
   if (filters.payment !== "all") chips.push({ label: paymentLabels[filters.payment] ?? filters.payment, clear: () => set("payment", "all") });
   if (filters.channel !== "all") chips.push({ label: filters.channel === "site" ? "Site" : "Televendas", clear: () => set("channel", "all") });
   if (filters.delivery !== "all") chips.push({ label: filters.delivery === "coleta" ? "Coleta" : "Envio", clear: () => set("delivery", "all") });
+  if (filters.seller !== "all") chips.push({ label: `Vendedor: ${sellerOptions.find((s) => s.value === filters.seller)?.label ?? "Selecionado"}`, clear: () => set("seller", "all") });
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-3 md:p-4">
@@ -206,6 +217,14 @@ export function SalesFiltersBar({
               ))}
             </datalist>
           </div>
+        </div>
+        <div className="w-full sm:w-52">
+          <FilterSelect
+            label="Vendedor"
+            value={filters.seller}
+            onChange={(v) => set("seller", v)}
+            options={sellerOptions}
+          />
         </div>
         <Button variant="outline" onClick={() => setOpen((o) => !o)} className="gap-2">
           <Filter className="size-4" /> Mais filtros
@@ -323,7 +342,7 @@ function FilterSelect({
     <div>
       <Label className="text-xs">{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="mt-1">
+        <SelectTrigger className="mt-1" aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -360,6 +379,9 @@ export function SalesOverview({
     const range = resolveRange(filters);
     const itemFilter = hasItemFilter(filters);
     const current = filterOrders(orders, products, filters, range);
+    const sellerComparison = filters.seller === "all"
+      ? current
+      : filterOrders(orders, products, { ...filters, seller: "all" }, range);
     const prevRange = previousRange(range);
     const previous = prevRange ? filterOrders(orders, products, filters, prevRange) : null;
     const kpis = computeKpis(current, itemFilter);
@@ -390,6 +412,7 @@ export function SalesOverview({
       byPayment: orderBreakdown(current, (o) => ({ key: o.payment_method, label: paymentLabels[o.payment_method] ?? o.payment_method }), { itemFilter }),
       byChannel: orderBreakdown(current, (o) => ({ key: orderChannel(o), label: orderChannel(o) === "site" ? "Site" : "Televendas" }), { itemFilter }),
       byDelivery: orderBreakdown(current, (o) => ({ key: orderDelivery(o), label: orderDelivery(o) === "coleta" ? "Coleta" : "Envio" }), { itemFilter }),
+      bySeller: sellerBreakdown(sellerComparison, itemFilter),
       byStatus: orderBreakdown(current, (o) => ({ key: o.status, label: statusLabels[o.status] ?? o.status }), { includeCancelled: true, itemFilter }),
       byCity: orderBreakdown(current, (o) => ({ key: orderCity(o), label: orderCity(o) }), { itemFilter, limit: 8 }),
       customers: topCustomers(current, itemFilter, 8),
@@ -479,6 +502,11 @@ export function SalesOverview({
               </ComposedChart>
             </ChartContainer>
           </Panel>
+
+          <SellerRanking
+            rows={m.bySeller}
+            onSelect={(row) => onChange({ ...filters, seller: filters.seller === row.key ? "all" : row.key })}
+          />
 
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <Panel
@@ -668,6 +696,54 @@ function Panel({
   );
 }
 
+function SellerRanking({ rows, onSelect }: { rows: Breakdown[]; onSelect: (row: Breakdown) => void }) {
+  return (
+    <Panel title="Vendas por vendedor" subtitle="Do maior para o menor faturamento · clique para filtrar">
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Sem vendas no período.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="pb-2 font-medium">Posição / vendedor</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Pedidos</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Itens</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Ticket médio</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Faturamento</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Participação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => (
+                <tr
+                  key={row.key}
+                  className="cursor-pointer border-t border-border hover:bg-secondary/60"
+                  onClick={() => onSelect(row)}
+                >
+                  <td className="py-3 pr-3">
+                    <div className="flex items-center gap-2">
+                      <span className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold", index === 0 ? "bg-tech text-tech-foreground" : "bg-secondary")}>
+                        {index + 1}º
+                      </span>
+                      <span className="font-medium">{row.label}</span>
+                    </div>
+                  </td>
+                  <td className="py-3 pl-3 text-right tabular-nums">{row.orders}</td>
+                  <td className="py-3 pl-3 text-right tabular-nums">{row.qty}</td>
+                  <td className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">{formatBRL(row.orders ? row.value / row.orders : 0)}</td>
+                  <td className="py-3 pl-3 text-right font-semibold tabular-nums whitespace-nowrap">{formatBRL(row.value)}</td>
+                  <td className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">{row.share.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 function BarList({ rows, onSelect }: { rows: Breakdown[]; onSelect?: (row: Breakdown) => void }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">Sem dados no período.</p>;
   const max = Math.max(...rows.map((r) => r.value), 1);
@@ -792,6 +868,7 @@ export async function exportOrdersXlsx(orders: FilteredOrder[]) {
     Status: statusLabels[o.status] ?? o.status,
     Pagamento: paymentLabels[o.payment_method] ?? o.payment_method,
     Canal: orderChannel(o) === "site" ? "Site" : "Televendas",
+    Vendedor: orderSeller(o).label,
     Entrega: orderDelivery(o) === "coleta" ? "Coleta" : "Envio",
     Cidade: orderCity(o),
     Total: Number(o.total),

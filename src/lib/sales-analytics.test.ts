@@ -5,6 +5,7 @@ import {
   filterOrders,
   itemBreakdown,
   resolveRange,
+  sellerBreakdown,
   type ProductInfo,
   type SalesOrder,
 } from "./sales-analytics";
@@ -26,6 +27,8 @@ const order = (o: Partial<SalesOrder>): SalesOrder => ({
   customer_phone: null,
   customer_document: null,
   user_id: null,
+  seller_id: null,
+  seller_name: "",
   notes: null,
   shipping_address: {},
   order_items: [],
@@ -50,6 +53,8 @@ const orders = [
     total: 300,
     created_at: "2026-09-01T10:00:00",
     notes: "Televendas",
+    seller_id: "seller-ana",
+    seller_name: "Ana",
     customer_name: "João",
     order_items: [{ id: "i4", product_id: "p1", product_slug: "pla-preto", product_name: "PLA Preto", qty: 3, unit_price: 100 }],
   }),
@@ -99,6 +104,25 @@ describe("vendas do painel", () => {
     expect(rows.map((r) => [r.key, r.value])).toEqual([
       ["impressoras", 2000],
       ["filamentos", 400],
+    ]);
+  });
+
+  it("filtro por vendedor mantém apenas os pedidos registrados por ele", () => {
+    const f = { ...defaultSalesFilters, period: "all" as const, seller: "id:seller-ana" };
+    expect(filterOrders(orders, products, f).map((o) => o.customer_name)).toEqual(["João"]);
+  });
+
+  it("ranking de vendedores ordena pelo faturamento e ignora cancelados", () => {
+    const sellerOrders = [
+      order({ id: "v1", total: 300, notes: "Televendas", seller_id: "ana", seller_name: "Ana" }),
+      order({ id: "v2", total: 500, notes: "Televendas", seller_id: "bruno", seller_name: "Bruno" }),
+      order({ id: "v3", total: 900, status: "cancelado", notes: "Televendas", seller_id: "carlos", seller_name: "Carlos" }),
+    ];
+    const f = { ...defaultSalesFilters, period: "all" as const };
+    const rows = sellerBreakdown(filterOrders(sellerOrders, products, f), false);
+    expect(rows.map((r) => [r.label, r.value, r.orders])).toEqual([
+      ["Bruno", 500, 1],
+      ["Ana", 300, 1],
     ]);
   });
 });

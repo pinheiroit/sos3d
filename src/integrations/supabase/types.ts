@@ -1237,6 +1237,8 @@ export type Database = {
           picking_started_at: string | null
           picking_status: string
           reference: string
+          seller_id: string | null
+          seller_name: string
           shipping: number
           shipping_address: Json
           status: string
@@ -1262,6 +1264,8 @@ export type Database = {
           picking_started_at?: string | null
           picking_status?: string
           reference?: string
+          seller_id?: string | null
+          seller_name?: string
           shipping?: number
           shipping_address?: Json
           status?: string
@@ -1287,6 +1291,8 @@ export type Database = {
           picking_started_at?: string | null
           picking_status?: string
           reference?: string
+          seller_id?: string | null
+          seller_name?: string
           shipping?: number
           shipping_address?: Json
           status?: string

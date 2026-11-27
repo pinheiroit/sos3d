@@ -24,6 +24,8 @@ export type SalesOrder = {
   customer_phone: string | null;
   customer_document: string | null;
   user_id: string | null;
+  seller_id: string | null;
+  seller_name: string;
   notes: string | null;
   shipping_address: unknown;
   order_items: SalesOrderItem[];
@@ -75,6 +77,7 @@ export type SalesFilters = {
   payment: string;
   channel: "all" | "site" | "televendas";
   delivery: "all" | "coleta" | "envio";
+  seller: string;
 };
 
 export const defaultSalesFilters: SalesFilters = {
@@ -90,6 +93,7 @@ export const defaultSalesFilters: SalesFilters = {
   payment: "all",
   channel: "all",
   delivery: "all",
+  seller: "all",
 };
 
 export const paymentLabels: Record<string, string> = {
@@ -171,6 +175,15 @@ export function orderChannel(o: Pick<SalesOrder, "notes">): "site" | "televendas
   return (o.notes ?? "").trim().toLowerCase().startsWith("televendas") ? "televendas" : "site";
 }
 
+/** Vendedor que registrou a venda; não usar o responsável pela separação física. */
+export function orderSeller(o: Pick<SalesOrder, "notes" | "seller_id" | "seller_name">): { key: string; label: string } {
+  if (orderChannel(o) === "site") return { key: "site", label: "Loja online" };
+  const name = o.seller_name.trim();
+  if (o.seller_id) return { key: `id:${o.seller_id}`, label: name || "Vendedor não identificado" };
+  if (name) return { key: `name:${norm(name)}`, label: name };
+  return { key: "unknown", label: "Vendedor não identificado" };
+}
+
 export function orderDelivery(o: Pick<SalesOrder, "notes" | "shipping_address">): "coleta" | "envio" {
   const addr = (o.shipping_address ?? {}) as Record<string, unknown>;
   if (addr["fulfillment"] === "coleta") return "coleta";
@@ -232,6 +245,7 @@ function orderMatchesBase(o: SalesOrder, f: SalesFilters, range: DateRange): boo
   if (f.payment !== "all" && o.payment_method !== f.payment) return false;
   if (f.channel !== "all" && orderChannel(o) !== f.channel) return false;
   if (f.delivery !== "all" && orderDelivery(o) !== f.delivery) return false;
+  if (f.seller !== "all" && orderSeller(o).key !== f.seller) return false;
   const q = norm(f.customer);
   if (q) {
     const digits = q.replace(/\D/g, "");
@@ -403,6 +417,11 @@ export function orderBreakdown(
     map.set(key, row);
   }
   return finish(map, opts.limit);
+}
+
+/** Ranking de vendas por vendedor, do maior para o menor faturamento. */
+export function sellerBreakdown(orders: FilteredOrder[], itemFilter: boolean): Breakdown[] {
+  return orderBreakdown(orders, orderSeller, { itemFilter });
 }
 
 export type CustomerRank = {
