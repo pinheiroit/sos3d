@@ -7,6 +7,7 @@ import {
   resolveRange,
   sellerBreakdown,
   salesSellerOptions,
+  salesPickerOptions,
   type ProductInfo,
   type SalesOrder,
 } from "./sales-analytics";
@@ -30,6 +31,8 @@ const order = (o: Partial<SalesOrder>): SalesOrder => ({
   user_id: null,
   seller_id: null,
   seller_name: "",
+  picker_id: null,
+  picker_name: "",
   notes: null,
   shipping_address: {},
   order_items: [],
@@ -64,6 +67,34 @@ const orders = [
 const now = new Date("2026-10-27T12:00:00");
 
 describe("vendas do painel", () => {
+  it("filtra pelo separador sem confundir vendedor e responsável pela separação", () => {
+    const input = [
+      order({ id: "site", total: 100, picker_id: "erick", picker_name: "Erick" }),
+      order({ id: "tele", total: 200, notes: "Televendas", seller_id: "ana", seller_name: "Ana", picker_id: "erick", picker_name: "Erick" }),
+      order({ id: "outro", total: 300, notes: "Televendas", seller_id: "erick", picker_id: "ana", picker_name: "Ana" }),
+    ];
+    const filters = { ...defaultSalesFilters, period: "all" as const, picker: "id:erick" };
+    const selected = filterOrders(input, products, filters);
+    expect(selected.map((row) => row.id)).toEqual(["site", "tele"]);
+    expect(computeKpis(selected, false).revenue).toBe(300);
+    expect(filterOrders(input, products, { ...filters, seller: "id:ana" }).map((row) => row.id)).toEqual(["tele"]);
+  });
+
+  it("sem separador exclui responsáveis identificados por ID ou nome histórico", () => {
+    const input = [order({ id: "livre" }), order({ id: "id", picker_id: "erick" }), order({ id: "nome", picker_name: "Antigo" })];
+    expect(filterOrders(input, products, { ...defaultSalesFilters, period: "all", picker: "unassigned" }).map((row) => row.id)).toEqual(["livre"]);
+  });
+
+  it("opções de separador preservam históricos e incluem cadastrados sem duplicar IDs", () => {
+    const options = salesPickerOptions([order({ picker_id: "erick", picker_name: "Nome antigo" }), order({ picker_name: "Antigo" })], [{ id: "erick", name: "Erick" }, { id: "ana", name: "Ana" }]);
+    expect(options).toEqual([
+      { value: "id:ana", label: "Ana" },
+      { value: "name:antigo", label: "Antigo" },
+      { value: "id:erick", label: "Erick" },
+      { value: "unassigned", label: "Sem separador" },
+    ]);
+  });
+
   it("inclui no filtro vendedores do cadastro mesmo sem vendas e usa o nome atual", () => {
     const options = salesSellerOptions(orders, [
       { id: "seller-ana", name: "Ana atualizada" },

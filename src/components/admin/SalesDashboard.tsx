@@ -58,6 +58,7 @@ import {
   orderCity,
   orderDelivery,
   orderSeller,
+  orderPicker,
   paymentLabels,
   percentChange,
   periodLabels,
@@ -65,6 +66,7 @@ import {
   resolveRange,
   sellerBreakdown,
   salesSellerOptions,
+  salesPickerOptions,
   statusLabels,
   timeline,
   topCustomers,
@@ -130,6 +132,7 @@ export function SalesFiltersBar({
     [orders],
   );
   const sellerOptions = useMemo(() => salesSellerOptions(orders, lookups.sellers), [orders, lookups.sellers]);
+  const pickerOptions = useMemo(() => salesPickerOptions(orders, lookups.sellers), [orders, lookups.sellers]);
   const subs = lookups.subcategories.filter(
     (s) => filters.category === "all" || s.category === filters.category,
   );
@@ -164,6 +167,7 @@ export function SalesFiltersBar({
   if (filters.channel !== "all") chips.push({ label: filters.channel === "site" ? "Site" : "Televendas", clear: () => set("channel", "all") });
   if (filters.delivery !== "all") chips.push({ label: filters.delivery === "coleta" ? "Coleta" : "Envio", clear: () => set("delivery", "all") });
   if (filters.seller !== "all") chips.push({ label: `Vendedor: ${sellerOptions.find((s) => s.value === filters.seller)?.label ?? "Selecionado"}`, clear: () => set("seller", "all") });
+  if (filters.picker !== "all") chips.push({ label: `Separador: ${pickerOptions.find((p) => p.value === filters.picker)?.label ?? "Selecionado"}`, clear: () => set("picker", "all") });
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-3 md:p-4">
@@ -220,6 +224,14 @@ export function SalesFiltersBar({
             value={filters.seller}
             onChange={(v) => set("seller", v)}
             options={sellerOptions}
+          />
+        </div>
+        <div className="w-full sm:w-52">
+          <FilterSelect
+            label="Separador"
+            value={filters.picker}
+            onChange={(v) => set("picker", v)}
+            options={pickerOptions}
           />
         </div>
         <Button variant="outline" onClick={() => setOpen((o) => !o)} className="gap-2">
@@ -865,6 +877,7 @@ export async function exportOrdersXlsx(orders: FilteredOrder[]) {
     Pagamento: paymentLabels[o.payment_method] ?? o.payment_method,
     Canal: orderChannel(o) === "site" ? "Site" : "Televendas",
     Vendedor: orderSeller(o).label,
+    Separador: orderPicker(o).label,
     Entrega: orderDelivery(o) === "coleta" ? "Coleta" : "Envio",
     Cidade: orderCity(o),
     Total: Number(o.total),

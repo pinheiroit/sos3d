@@ -26,6 +26,8 @@ export type SalesOrder = {
   user_id: string | null;
   seller_id: string | null;
   seller_name: string;
+  picker_id: string | null;
+  picker_name: string;
   notes: string | null;
   shipping_address: unknown;
   order_items: SalesOrderItem[];
@@ -78,6 +80,7 @@ export type SalesFilters = {
   channel: "all" | "site" | "televendas";
   delivery: "all" | "coleta" | "envio";
   seller: string;
+  picker: string;
 };
 
 export const defaultSalesFilters: SalesFilters = {
@@ -94,6 +97,7 @@ export const defaultSalesFilters: SalesFilters = {
   channel: "all",
   delivery: "all",
   seller: "all",
+  picker: "all",
 };
 
 export const paymentLabels: Record<string, string> = {
@@ -204,6 +208,25 @@ export function orderDelivery(o: Pick<SalesOrder, "notes" | "shipping_address">)
   return /coleta/i.test(o.notes ?? "") ? "coleta" : "envio";
 }
 
+/** Responsável pela separação, independente do vendedor e do canal de venda. */
+export function orderPicker(o: Pick<SalesOrder, "picker_id" | "picker_name">): { key: string; label: string } {
+  const name = o.picker_name.trim();
+  if (o.picker_id) return { key: `id:${o.picker_id}`, label: name || "Separador não identificado" };
+  if (name) return { key: `name:${norm(name)}`, label: name };
+  return { key: "unassigned", label: "Sem separador" };
+}
+
+export function salesPickerOptions(orders: SalesOrder[], registered: RegisteredSeller[]) {
+  const options = new Map<string, string>([["unassigned", "Sem separador"]]);
+  for (const order of orders) {
+    const picker = orderPicker(order);
+    options.set(picker.key, picker.label);
+  }
+  for (const person of registered) options.set(`id:${person.id}`, person.name);
+  return [...options].map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
 export function orderCity(o: Pick<SalesOrder, "shipping_address">): string {
   const addr = (o.shipping_address ?? {}) as Record<string, unknown>;
   const city = String(addr["city"] ?? "").trim();
@@ -260,6 +283,7 @@ function orderMatchesBase(o: SalesOrder, f: SalesFilters, range: DateRange): boo
   if (f.channel !== "all" && orderChannel(o) !== f.channel) return false;
   if (f.delivery !== "all" && orderDelivery(o) !== f.delivery) return false;
   if (f.seller !== "all" && orderSeller(o).key !== f.seller) return false;
+  if (f.picker !== "all" && orderPicker(o).key !== f.picker) return false;
   const q = norm(f.customer);
   if (q) {
     const digits = q.replace(/\D/g, "");
