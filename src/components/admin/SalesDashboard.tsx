@@ -58,6 +58,8 @@ import {
   orderCity,
   orderDelivery,
   orderSeller,
+  roleComparison,
+  type RoleComparisonRow,
   orderPicker,
   paymentLabels,
   percentChange,
@@ -421,6 +423,13 @@ export function SalesOverview({
       byChannel: orderBreakdown(current, (o) => ({ key: orderChannel(o), label: orderChannel(o) === "site" ? "Site" : "Televendas" }), { itemFilter }),
       byDelivery: orderBreakdown(current, (o) => ({ key: orderDelivery(o), label: orderDelivery(o) === "coleta" ? "Coleta" : "Envio" }), { itemFilter }),
       bySeller: sellerBreakdown(sellerComparison, itemFilter, lookups.sellers),
+      byRole: roleComparison(
+        filters.seller === "all" && filters.picker === "all"
+          ? current
+          : filterOrders(orders, products, { ...filters, seller: "all", picker: "all" }, range),
+        itemFilter,
+        lookups.sellers,
+      ),
       byStatus: orderBreakdown(current, (o) => ({ key: o.status, label: statusLabels[o.status] ?? o.status }), { includeCancelled: true, itemFilter }),
       byCity: orderBreakdown(current, (o) => ({ key: orderCity(o), label: orderCity(o) }), { itemFilter, limit: 8 }),
       customers: topCustomers(current, itemFilter, 8),
@@ -515,6 +524,8 @@ export function SalesOverview({
             rows={m.bySeller}
             onSelect={(row) => onChange({ ...filters, seller: filters.seller === row.key ? "all" : row.key })}
           />
+
+          <RoleComparison rows={m.byRole} />
 
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <Panel
@@ -742,6 +753,62 @@ function SellerRanking({ rows, onSelect }: { rows: Breakdown[]; onSelect: (row: 
                   <td className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">{formatBRL(row.orders ? row.value / row.orders : 0)}</td>
                   <td className="py-3 pl-3 text-right font-semibold tabular-nums whitespace-nowrap">{formatBRL(row.value)}</td>
                   <td className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">{row.share.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function RoleComparison({ rows }: { rows: RoleComparisonRow[] }) {
+  const maxValue = Math.max(...rows.map((r) => Math.max(r.sold.value, r.picked.value)), 1);
+  const bar = (value: number, tone: string) => (
+    <div className="mt-1 h-1.5 rounded-full bg-secondary">
+      <div className={cn("h-1.5 rounded-full transition-all", tone)} style={{ width: `${(value / maxValue) * 100}%` }} />
+    </div>
+  );
+  return (
+    <Panel
+      title="Vendedor × separador"
+      subtitle="Vendas e faturamento de cada pessoa como vendedor e como separador · sem cancelados"
+      action={
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-tech" />Vendeu</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-foreground/50" />Separou</span>
+        </div>
+      }
+    >
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Sem vendas no período.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm" data-testid="role-comparison">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="pb-2 font-medium">Pessoa</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Vendas feitas</th>
+                <th className="w-[24%] pb-2 pl-3 text-right font-medium whitespace-nowrap">Faturamento vendido</th>
+                <th className="pb-2 pl-3 text-right font-medium whitespace-nowrap">Pedidos separados</th>
+                <th className="w-[24%] pb-2 pl-3 text-right font-medium whitespace-nowrap">Faturamento separado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.key} className="border-t border-border">
+                  <td className="py-3 pr-3 font-medium">{row.label}</td>
+                  <td className="py-3 pl-3 text-right tabular-nums">{row.sold.orders}</td>
+                  <td className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">
+                    <span className="font-semibold">{formatBRL(row.sold.value)}</span>
+                    {bar(row.sold.value, "bg-tech")}
+                  </td>
+                  <td className="py-3 pl-3 text-right tabular-nums">{row.picked.orders}</td>
+                  <td className="py-3 pl-3 text-right tabular-nums whitespace-nowrap">
+                    <span className="font-semibold">{formatBRL(row.picked.value)}</span>
+                    {bar(row.picked.value, "bg-foreground/50")}
+                  </td>
                 </tr>
               ))}
             </tbody>

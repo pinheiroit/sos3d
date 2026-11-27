@@ -468,6 +468,27 @@ export function sellerBreakdown(orders: FilteredOrder[], itemFilter: boolean, re
   return [...rows.values()].sort((a, b) => b.value - a.value || b.qty - a.qty || a.label.localeCompare(b.label, "pt-BR"));
 }
 
+export type RoleTotals = { orders: number; value: number };
+export type RoleComparisonRow = { key: string; label: string; sold: RoleTotals; picked: RoleTotals };
+
+/**
+ * Compara, por pessoa, o que ela vendeu e o que ela separou (pedidos e faturamento,
+ * sem cancelados). Ordena pelo faturamento vendido e, no empate, pelo separado.
+ */
+export function roleComparison(orders: FilteredOrder[], itemFilter: boolean, registered: RegisteredSeller[] = []): RoleComparisonRow[] {
+  const rows = new Map<string, RoleComparisonRow>();
+  const rowFor = (key: string, label: string) => {
+    const row = rows.get(key) ?? { key, label, sold: { orders: 0, value: 0 }, picked: { orders: 0, value: 0 } };
+    rows.set(key, row);
+    return row;
+  };
+  for (const row of orderBreakdown(orders, orderSeller, { itemFilter })) rowFor(row.key, row.label).sold = { orders: row.orders, value: row.value };
+  for (const row of orderBreakdown(orders, orderPicker, { itemFilter })) rowFor(row.key, row.label).picked = { orders: row.orders, value: row.value };
+  for (const person of registered) rowFor(`id:${person.id}`, person.name).label = person.name;
+  return [...rows.values()].sort((a, b) =>
+    b.sold.value - a.sold.value || b.picked.value - a.picked.value || a.label.localeCompare(b.label, "pt-BR"));
+}
+
 export type CustomerRank = {
   key: string;
   name: string;

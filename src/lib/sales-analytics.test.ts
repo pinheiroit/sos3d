@@ -5,6 +5,7 @@ import {
   filterOrders,
   itemBreakdown,
   resolveRange,
+  roleComparison,
   sellerBreakdown,
   salesSellerOptions,
   salesPickerOptions,
@@ -177,6 +178,22 @@ describe("vendas do painel", () => {
     expect(rows.map((r) => [r.label, r.value, r.orders])).toEqual([
       ["Bruno", 500, 1],
       ["Ana", 300, 1],
+    ]);
+  });
+
+  it("compara por pessoa o que vendeu e o que separou, sem cancelados", () => {
+    const input = [
+      order({ id: "a", total: 200, notes: "Televendas", seller_id: "ana", seller_name: "Ana", picker_id: "erick", picker_name: "Erick" }),
+      order({ id: "b", total: 300, notes: "Televendas", seller_id: "erick", seller_name: "Erick", picker_id: "ana", picker_name: "Ana" }),
+      order({ id: "c", total: 100, picker_id: "erick", picker_name: "Erick" }),
+      order({ id: "d", total: 900, status: "cancelado", notes: "Televendas", seller_id: "ana", picker_id: "ana" }),
+    ];
+    const rows = roleComparison(filterOrders(input, products, { ...defaultSalesFilters, period: "all" }), false, [{ id: "bia", name: "Bia" }]);
+    expect(rows).toEqual([
+      { key: "id:erick", label: "Erick", sold: { orders: 1, value: 300 }, picked: { orders: 2, value: 300 } },
+      { key: "id:ana", label: "Ana", sold: { orders: 1, value: 200 }, picked: { orders: 1, value: 300 } },
+      { key: "site", label: "Loja online", sold: { orders: 1, value: 100 }, picked: { orders: 0, value: 0 } },
+      { key: "id:bia", label: "Bia", sold: { orders: 0, value: 0 }, picked: { orders: 0, value: 0 } },
     ]);
   });
 });
