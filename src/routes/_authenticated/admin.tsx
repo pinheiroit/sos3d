@@ -589,6 +589,9 @@ function AdminPage() {
   );
   const salesLookups = useMemo<SalesLookups>(
     () => ({
+      sellers: (data?.profiles ?? [])
+        .filter((profile) => (data?.sellerIds ?? []).includes(profile.id))
+        .map((profile) => ({ id: profile.id, name: profile.full_name?.trim() || profile.email || "Vendedor" })),
       categories: categoryList.map((c) => ({ value: c.slug, label: c.name })),
       subcategories: subcategoryList.map((s) => ({
         value: s.slug,
@@ -599,7 +602,7 @@ function AdminPage() {
       subcategoryName: (slug, category) =>
         subcategoryList.find((s) => s.slug === slug && s.category_slug === category)?.name ?? slug,
     }),
-    [categoryList, subcategoryList],
+    [categoryList, subcategoryList, data],
   );
   const filteredSalesOrders = useMemo(
     () => filterOrders(salesOrders, salesProducts, salesFilters),

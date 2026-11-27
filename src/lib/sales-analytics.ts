@@ -176,6 +176,20 @@ export function orderChannel(o: Pick<SalesOrder, "notes">): "site" | "televendas
 }
 
 /** Vendedor que registrou a venda; não usar o responsável pela separação física. */
+export type RegisteredSeller = { id: string; name: string };
+
+/** O cadastro é a fonte dos vendedores atuais; preserva responsáveis históricos. */
+export function salesSellerOptions(orders: SalesOrder[], registered: RegisteredSeller[]) {
+  const options = new Map<string, string>();
+  for (const order of orders) {
+    const seller = orderSeller(order);
+    options.set(seller.key, seller.label);
+  }
+  for (const seller of registered) options.set(`id:${seller.id}`, seller.name);
+  return [...options].map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
 export function orderSeller(o: Pick<SalesOrder, "notes" | "seller_id" | "seller_name">): { key: string; label: string } {
   if (orderChannel(o) === "site") return { key: "site", label: "Loja online" };
   const name = o.seller_name.trim();
@@ -420,8 +434,14 @@ export function orderBreakdown(
 }
 
 /** Ranking de vendas por vendedor, do maior para o menor faturamento. */
-export function sellerBreakdown(orders: FilteredOrder[], itemFilter: boolean): Breakdown[] {
-  return orderBreakdown(orders, orderSeller, { itemFilter });
+export function sellerBreakdown(orders: FilteredOrder[], itemFilter: boolean, registered: RegisteredSeller[] = []): Breakdown[] {
+  const rows = new Map(orderBreakdown(orders, orderSeller, { itemFilter }).map((row) => [row.key, row]));
+  for (const seller of registered) {
+    const key = `id:${seller.id}`;
+    const row = rows.get(key);
+    rows.set(key, row ? { ...row, label: seller.name } : { key, label: seller.name, value: 0, qty: 0, orders: 0, share: 0 });
+  }
+  return [...rows.values()].sort((a, b) => b.value - a.value || b.qty - a.qty || a.label.localeCompare(b.label, "pt-BR"));
 }
 
 export type CustomerRank = {

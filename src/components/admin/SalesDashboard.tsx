@@ -64,6 +64,7 @@ import {
   previousRange,
   resolveRange,
   sellerBreakdown,
+  salesSellerOptions,
   statusLabels,
   timeline,
   topCustomers,
@@ -74,11 +75,13 @@ import {
   type ProductInfo,
   type SalesFilters,
   type SalesOrder,
+  type RegisteredSeller,
 } from "@/lib/sales-analytics";
 
 type Option = { value: string; label: string };
 
 export type SalesLookups = {
+  sellers: RegisteredSeller[];
   categories: Option[];
   subcategories: (Option & { category: string })[];
   categoryName: (slug: string) => string;
@@ -126,14 +129,7 @@ export function SalesFiltersBar({
     () => [...new Set(orders.map((o) => o.customer_name.trim()).filter(Boolean))].sort(),
     [orders],
   );
-  const sellerOptions = useMemo(() => {
-    const sellers = new Map<string, string>();
-    for (const order of orders) {
-      const seller = orderSeller(order);
-      sellers.set(seller.key, seller.label);
-    }
-    return [...sellers].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
-  }, [orders]);
+  const sellerOptions = useMemo(() => salesSellerOptions(orders, lookups.sellers), [orders, lookups.sellers]);
   const subs = lookups.subcategories.filter(
     (s) => filters.category === "all" || s.category === filters.category,
   );
@@ -412,7 +408,7 @@ export function SalesOverview({
       byPayment: orderBreakdown(current, (o) => ({ key: o.payment_method, label: paymentLabels[o.payment_method] ?? o.payment_method }), { itemFilter }),
       byChannel: orderBreakdown(current, (o) => ({ key: orderChannel(o), label: orderChannel(o) === "site" ? "Site" : "Televendas" }), { itemFilter }),
       byDelivery: orderBreakdown(current, (o) => ({ key: orderDelivery(o), label: orderDelivery(o) === "coleta" ? "Coleta" : "Envio" }), { itemFilter }),
-      bySeller: sellerBreakdown(sellerComparison, itemFilter),
+      bySeller: sellerBreakdown(sellerComparison, itemFilter, lookups.sellers),
       byStatus: orderBreakdown(current, (o) => ({ key: o.status, label: statusLabels[o.status] ?? o.status }), { includeCancelled: true, itemFilter }),
       byCity: orderBreakdown(current, (o) => ({ key: orderCity(o), label: orderCity(o) }), { itemFilter, limit: 8 }),
       customers: topCustomers(current, itemFilter, 8),

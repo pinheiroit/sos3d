@@ -6,6 +6,7 @@ import {
   itemBreakdown,
   resolveRange,
   sellerBreakdown,
+  salesSellerOptions,
   type ProductInfo,
   type SalesOrder,
 } from "./sales-analytics";
@@ -63,6 +64,28 @@ const orders = [
 const now = new Date("2026-10-27T12:00:00");
 
 describe("vendas do painel", () => {
+  it("inclui no filtro vendedores do cadastro mesmo sem vendas e usa o nome atual", () => {
+    const options = salesSellerOptions(orders, [
+      { id: "seller-ana", name: "Ana atualizada" },
+      { id: "erick", name: "Erick" },
+    ]);
+    expect(options.filter((option) => option.value.startsWith("id:"))).toEqual([
+      { value: "id:seller-ana", label: "Ana atualizada" },
+      { value: "id:erick", label: "Erick" },
+    ]);
+  });
+
+  it("ranking inclui vendedor cadastrado sem vendas com faturamento zero", () => {
+    const f = { ...defaultSalesFilters, period: "all" as const };
+    const rows = sellerBreakdown(filterOrders(orders, products, f), false, [
+      { id: "erick", name: "Erick" },
+      { id: "seller-ana", name: "Ana atualizada" },
+    ]);
+    expect(rows.map((row) => [row.key, row.value])).toEqual([["site", 2100], ["id:seller-ana", 300], ["id:erick", 0]]);
+    expect(rows.find((row) => row.key === "id:erick")).toMatchObject({ orders: 0, qty: 0, share: 0 });
+    expect(rows.find((row) => row.key === "id:seller-ana")?.label).toBe("Ana atualizada");
+  });
+
   it("faturamento não conta pedidos cancelados", () => {
     const f = { ...defaultSalesFilters, period: "all" as const };
     const kpis = computeKpis(filterOrders(orders, products, f), false);
