@@ -57,3 +57,4 @@
 - [x] Corrigir criação e edição direta de O.S. no admin com acesso para administradores e vendedores; validar criação, edição, leitura e cancelamento de teste
 - [x] Melhorar edição dos pedidos com rolagem, campos sem transbordamento e ações sempre visíveis; verificar com vários produtos no computador e celular
 - [x] Toda venda com vendedor: quem assume a separação de um pedido sem vendedor vira o vendedor (pedidos antigos com separador atualizados).
+- [x] Pedidos: trocar o vendedor de qualquer venda (finalizadas e sem vendedor).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRelease, claimBlockReason, pickingProgress, toggleItem, assertIsPicker, sellerOnClaim, sellerOnRelease } from "./picking";
+import { canRelease, claimBlockReason, pickingProgress, toggleItem, assertIsPicker, sellerOnClaim, sellerOnRelease, sellerOnManualChange } from "./picking";
 
 const seller = { id: "s1", isSeller: true };
 const free = { status: "pago", picker_id: null, picking_status: "aguardando" };
@@ -60,5 +60,17 @@ describe("separação de pedidos", () => {
   it("devolver o pedido remove só o vendedor que veio da separação", () => {
     expect(sellerOnRelease({ seller_from_picking: true })).toEqual({ seller_id: null, seller_name: "", seller_from_picking: false });
     expect(sellerOnRelease({ seller_from_picking: false })).toBeNull();
+  });
+
+  it("troca manual grava o vendedor escolhido e deixa de depender da separação", () => {
+    expect(sellerOnManualChange({ id: "ana", name: "Ana", isSeller: true })).toEqual({
+      seller_id: "ana",
+      seller_name: "Ana",
+      seller_from_picking: false,
+    });
+  });
+
+  it("troca manual recusa quem não está marcado como vendedor", () => {
+    expect(() => sellerOnManualChange({ id: "x", name: "X", isSeller: false })).toThrow(/Vendedor/);
   });
 });

@@ -10,6 +10,7 @@ import {
   pickedIds,
   pickingProgress,
   sellerOnClaim,
+  sellerOnManualChange,
   sellerOnRelease,
   toggleItem,
 } from "@/lib/picking";
@@ -138,6 +139,30 @@ export const releaseOrderPicking = createServerFn({ method: "POST" })
       .eq("id", data.orderId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Define o vendedor de uma venda em qualquer situação (finalizada ou ainda sem vendedor). */
+export const setOrderSeller = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    orderInput.extend({ sellerId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { db } = await loadContext(context.supabase, context.userId);
+    const [{ data: role, error: roleError }, { data: profile }] = await Promise.all([
+      db.from("user_roles").select("user_id").eq("user_id", data.sellerId).eq("role", "seller").maybeSingle(),
+      db.from("profiles").select("full_name, email").eq("id", data.sellerId).maybeSingle(),
+    ]);
+    if (roleError) throw new Error(roleError.message);
+    const name = profile?.full_name?.trim() || profile?.email || "Vendedor";
+    const { data: updated, error } = await db
+      .from("orders")
+      .update(sellerOnManualChange({ id: data.sellerId, name, isSeller: Boolean(role) }))
+      .eq("id", data.orderId)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!updated?.length) throw new Error("Pedido não encontrado.");
+    return { ok: true, sellerName: name };
   });
 
 /** Liga/desliga o papel de vendedor. Vendedor sempre tem acesso de administrador. */

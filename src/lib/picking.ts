@@ -92,3 +92,17 @@ export function sellerOnRelease(
   if (!order.seller_from_picking) return null;
   return { seller_id: null, seller_name: "", seller_from_picking: false };
 }
+
+/**
+ * Troca manual do vendedor pelo painel: vale para qualquer venda (finalizada ou sem vendedor),
+ * mas só para quem está marcado como Vendedor no cadastro.
+ */
+export function sellerOnManualChange(target: { id: string; name: string; isSeller: boolean }): {
+  seller_id: string;
+  seller_name: string;
+  seller_from_picking: false;
+} {
+  if (!target.isSeller)
+    throw new Error("Escolha uma pessoa marcada como Vendedor em Clientes e membros.");
+  return { seller_id: target.id, seller_name: target.name, seller_from_picking: false };
+}
