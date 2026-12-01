@@ -179,7 +179,7 @@ export function orderChannel(o: Pick<SalesOrder, "notes">): "site" | "televendas
   return (o.notes ?? "").trim().toLowerCase().startsWith("televendas") ? "televendas" : "site";
 }
 
-/** Vendedor que registrou a venda; não usar o responsável pela separação física. */
+/** Vendedor da venda: quem registrou ou, sem registro, quem assumiu a separação (gravado no pedido). */
 export type RegisteredSeller = { id: string; name: string };
 
 /** O cadastro é a fonte dos vendedores atuais; preserva responsáveis históricos. */
@@ -195,9 +195,9 @@ export function salesSellerOptions(orders: SalesOrder[], registered: RegisteredS
 }
 
 export function orderSeller(o: Pick<SalesOrder, "notes" | "seller_id" | "seller_name">): { key: string; label: string } {
-  if (orderChannel(o) === "site") return { key: "site", label: "Loja online" };
   const name = o.seller_name.trim();
   if (o.seller_id) return { key: `id:${o.seller_id}`, label: name || "Vendedor não identificado" };
+  if (orderChannel(o) === "site") return { key: "site", label: "Loja online · aguardando vendedor" };
   if (name) return { key: `name:${norm(name)}`, label: name };
   return { key: "unknown", label: "Vendedor não identificado" };
 }

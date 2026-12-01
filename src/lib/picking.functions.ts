@@ -9,6 +9,8 @@ import {
   claimBlockReason,
   pickedIds,
   pickingProgress,
+  sellerOnClaim,
+  sellerOnRelease,
   toggleItem,
 } from "@/lib/picking";
 
@@ -24,7 +26,7 @@ async function loadContext(supabase: SupabaseClient<Database>, userId: string) {
 async function loadOrder(db: SupabaseClient<Database>, orderId: string) {
   const { data, error } = await db
     .from("orders")
-    .select("id, status, picker_id, picking_status, picked_item_ids, order_items(id)")
+    .select("id, status, picker_id, picking_status, picked_item_ids, seller_id, seller_from_picking, order_items(id)")
     .eq("id", orderId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -60,6 +62,7 @@ export const claimOrderPicking = createServerFn({ method: "POST" })
         picking_started_at: new Date().toISOString(),
         picked_at: null,
         picked_item_ids: [],
+        ...(sellerOnClaim(order, { id: context.userId, name }) ?? {}),
       })
       .eq("id", data.orderId)
       .is("picker_id", null)
@@ -130,6 +133,7 @@ export const releaseOrderPicking = createServerFn({ method: "POST" })
         picking_started_at: null,
         picked_at: null,
         picked_item_ids: [],
+        ...(sellerOnRelease(order) ?? {}),
       })
       .eq("id", data.orderId);
     if (error) throw new Error(error.message);

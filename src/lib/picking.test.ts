@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canRelease, claimBlockReason, pickingProgress, toggleItem, assertIsPicker } from "./picking";
+import { canRelease, claimBlockReason, pickingProgress, toggleItem, assertIsPicker, sellerOnClaim, sellerOnRelease } from "./picking";
 
 const seller = { id: "s1", isSeller: true };
 const free = { status: "pago", picker_id: null, picking_status: "aguardando" };
@@ -43,5 +43,22 @@ describe("separação de pedidos", () => {
     expect(canRelease(order, { id: "s1", isAdmin: false })).toBe(false);
     expect(canRelease(order, { id: "s2", isAdmin: false })).toBe(true);
     expect(canRelease(order, { id: "a1", isAdmin: true })).toBe(true);
+  });
+
+  it("quem pega um pedido sem vendedor vira o vendedor da venda", () => {
+    expect(sellerOnClaim({ seller_id: null }, { id: "erick", name: "Erick" })).toEqual({
+      seller_id: "erick",
+      seller_name: "Erick",
+      seller_from_picking: true,
+    });
+  });
+
+  it("pedido que já tem vendedor mantém o vendedor ao ser separado por outra pessoa", () => {
+    expect(sellerOnClaim({ seller_id: "ana" }, { id: "erick", name: "Erick" })).toBeNull();
+  });
+
+  it("devolver o pedido remove só o vendedor que veio da separação", () => {
+    expect(sellerOnRelease({ seller_from_picking: true })).toEqual({ seller_id: null, seller_name: "", seller_from_picking: false });
+    expect(sellerOnRelease({ seller_from_picking: false })).toBeNull();
   });
 });

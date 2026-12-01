@@ -1,0 +1,2 @@
+ALTER TABLE public.orders ADD COLUMN seller_from_picking boolean NOT NULL DEFAULT false;
+UPDATE public.orders SET seller_id = picker_id, seller_name = picker_name, seller_from_picking = true WHERE seller_id IS NULL AND picker_id IS NOT NULL;

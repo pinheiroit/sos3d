@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeKpis,
+  orderSeller,
   defaultSalesFilters,
   filterOrders,
   itemBreakdown,
@@ -192,8 +193,13 @@ describe("vendas do painel", () => {
     expect(rows).toEqual([
       { key: "id:erick", label: "Erick", sold: { orders: 1, value: 300 }, picked: { orders: 2, value: 300 } },
       { key: "id:ana", label: "Ana", sold: { orders: 1, value: 200 }, picked: { orders: 1, value: 300 } },
-      { key: "site", label: "Loja online", sold: { orders: 1, value: 100 }, picked: { orders: 0, value: 0 } },
+      { key: "site", label: "Loja online · aguardando vendedor", sold: { orders: 1, value: 100 }, picked: { orders: 0, value: 0 } },
       { key: "id:bia", label: "Bia", sold: { orders: 0, value: 0 }, picked: { orders: 0, value: 0 } },
     ]);
+  });
+
+  it("venda do site com vendedor vinculado conta para o vendedor, não para a loja online", () => {
+    expect(orderSeller({ notes: null, seller_id: "erick", seller_name: "Erick" })).toEqual({ key: "id:erick", label: "Erick" });
+    expect(orderSeller({ notes: null, seller_id: null, seller_name: "" }).key).toBe("site");
   });
 });

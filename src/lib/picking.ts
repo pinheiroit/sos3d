@@ -72,3 +72,23 @@ export function toggleItem(ids: string[], itemId: string, picked: boolean): stri
   else set.delete(itemId);
   return Array.from(set);
 }
+
+/**
+ * Toda venda precisa de um vendedor: quem pega o pedido para separar vira o vendedor
+ * quando a venda ainda não tem um. Venda que já tem vendedor não muda.
+ */
+export function sellerOnClaim(
+  order: { seller_id: string | null },
+  picker: { id: string; name: string },
+): { seller_id: string; seller_name: string; seller_from_picking: true } | null {
+  if (order.seller_id) return null;
+  return { seller_id: picker.id, seller_name: picker.name, seller_from_picking: true };
+}
+
+/** Ao devolver o pedido para a fila, sai o vendedor que só existia por causa da separação. */
+export function sellerOnRelease(
+  order: { seller_from_picking: boolean },
+): { seller_id: null; seller_name: ""; seller_from_picking: false } | null {
+  if (!order.seller_from_picking) return null;
+  return { seller_id: null, seller_name: "", seller_from_picking: false };
+}
