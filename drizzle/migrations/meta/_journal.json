@@ -162,6 +162,13 @@
       "when": 1796840122349,
       "tag": "0022_nfe_entry_sale_price",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796843349656,
+      "tag": "0023_restrict_public_site_images",
+      "breakpoints": true
     }
   ]
 }

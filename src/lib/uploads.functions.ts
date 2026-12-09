@@ -3,6 +3,15 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const BUCKET = "site-images";
+const PUBLIC_SITE_IMAGE_KEYS = [
+  "home-hero",
+  "home-aplicacoes",
+  "impressao-3d",
+  "makers",
+  "empresa",
+  "logo-principal",
+  "logo-clara",
+];
 
 const uploadSchema = z.object({
   fileName: z.string().trim().min(1).max(180),
@@ -73,7 +82,10 @@ export const setSiteImage = createServerFn({ method: "POST" })
 /** Lista as imagens configuradas para os banners (leitura pública). */
 export const listSiteImages = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin.from("site_images").select("key, url");
+  const { data, error } = await supabaseAdmin
+    .from("site_images")
+    .select("key, url")
+    .in("key", PUBLIC_SITE_IMAGE_KEYS);
   if (error) throw new Error(error.message);
   return (data ?? []) as { key: string; url: string }[];
 });
