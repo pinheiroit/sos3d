@@ -1248,6 +1248,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          consignment_shipment_id: string | null
           created_at: string
           customer_document: string | null
           customer_email: string
@@ -1277,6 +1278,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          consignment_shipment_id?: string | null
           created_at?: string
           customer_document?: string | null
           customer_email: string
@@ -1305,6 +1307,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          consignment_shipment_id?: string | null
           created_at?: string
           customer_document?: string | null
           customer_email?: string
@@ -1332,7 +1335,15 @@ export type Database = {
           updated_at?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_consignment_shipment_id_fkey"
+            columns: ["consignment_shipment_id"]
+            isOneToOne: false
+            referencedRelation: "consignment_shipments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       partner_brands: {
         Row: {
@@ -2130,6 +2141,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      export_order_to_consignment: {
+        Args: {
+          _actor: string
+          _notes: string
+          _order_id: string
+          _partner_id: string
+        }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -84,6 +84,7 @@ import { SellerPickingAdmin, type PickingOrderRow } from "@/components/admin/Sel
 import { OrderDocumentActions } from "@/components/admin/OrderDocumentActions";
 import { ContaAzulOrderButton } from "@/components/admin/ContaAzulOrderButton";
 import { OrderSellerSelect } from "@/components/admin/OrderSellerSelect";
+import { ExportOrderConsignmentDialog, type ExportableOrder } from "@/components/admin/ExportOrderConsignmentDialog";
 import { createSeller, setMemberSeller } from "@/lib/picking.functions";
 import { PICKABLE_ORDER_STATUSES, pickingProgress } from "@/lib/picking";
 
@@ -440,6 +441,7 @@ function AdminPage() {
   });
 
   const [editingOrder, setEditingOrder] = useState<EditableOrder | null>(null);
+  const [exportingOrder, setExportingOrder] = useState<ExportableOrder | null>(null);
 
   const orderStatus = useMutation({
     mutationFn: (input: { id: string; status: string }) =>
@@ -1391,6 +1393,7 @@ function AdminPage() {
                     <Badge variant="secondary">{paymentLabels[o.payment_method] ?? o.payment_method}</Badge>
                     <Badge variant="outline">{orderChannel(o) === "site" ? "Site" : "Televendas"}</Badge>
                     <Badge variant="outline">{orderDelivery(o) === "coleta" ? "Coleta" : "Envio"}</Badge>
+                    {o.consignment_shipment_id && <Badge variant="secondary">Vinculado à consignação</Badge>}
                     {pickingBadge(o as unknown as PickingOrderRow)}
                   </div>
                 </div>
@@ -1408,6 +1411,15 @@ function AdminPage() {
                     }}
                   />
                   <ContaAzulOrderButton orderId={o.id} reference={o.reference} cancelled={o.status === "cancelado"} />
+                  {o.consignment_shipment_id ? (
+                    <Button size="sm" variant="outline" onClick={() => selectSection("consignacao")}>
+                      <Boxes className="mr-1.5 size-4" /> Ver consignação
+                    </Button>
+                  ) : o.status !== "cancelado" && (
+                    <Button size="sm" variant="outline" onClick={() => setExportingOrder(o as unknown as ExportableOrder)}>
+                      <Boxes className="mr-1.5 size-4" /> Exportar p/ consignação
+                    </Button>
+                  )}
                   <OrderSellerSelect
                     orderId={o.id}
                     reference={o.reference}
@@ -1468,6 +1480,15 @@ function AdminPage() {
             }))}
             onClose={() => setEditingOrder(null)}
             onSaved={refresh}
+          />
+          <ExportOrderConsignmentDialog
+            order={exportingOrder}
+            onClose={() => setExportingOrder(null)}
+            onChanged={refresh}
+            onOpenConsignment={() => {
+              setExportingOrder(null);
+              selectSection("consignacao");
+            }}
           />
         </TabsContent>
 

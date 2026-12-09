@@ -28,6 +28,7 @@ export type SalesOrder = {
   seller_name: string;
   picker_id: string | null;
   picker_name: string;
+  consignment_shipment_id?: string | null;
   notes: string | null;
   shipping_address: unknown;
   order_items: SalesOrderItem[];

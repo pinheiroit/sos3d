@@ -36,15 +36,19 @@ export async function currentFiscalCustomer(db: Db, userId: string | null, email
   return { ...address, requires_invoice: false, name: profile?.full_name || order?.customer_name || '', email: profile?.email || '', phone: order?.customer_phone || profile?.phone || '', document: order?.customer_document || '' }
 }
 
+export async function assertConsignmentPartnerFiscalCustomer(db: Db, partnerId: string) {
+  const { data: partner, error } = await db.from('consignment_partners').select('user_id,customer_id').eq('id', partnerId).single()
+  if (error || !partner) throw new Error('Parceiro não encontrado.')
+  const customer = await currentFiscalCustomer(db, partner.user_id, null, null, partner.customer_id)
+  if (!customer) throw new Error('Vá ao cadastro do cliente e atualize os dados antes de vender.')
+  assertFiscalCustomer(customer)
+}
+
 /** Only called before a new consignment sale or a loss that creates a new charge. */
 export async function assertConsignmentFiscalCustomer(db: Db, itemId: string) {
   const { data: item, error: itemError } = await db.from('consignment_items').select('shipment_id').eq('id', itemId).single()
   if (itemError || !item) throw new Error('Item não encontrado.')
   const { data: shipment, error: shipmentError } = await db.from('consignment_shipments').select('partner_id').eq('id', item.shipment_id).single()
   if (shipmentError || !shipment) throw new Error('Remessa não encontrada.')
-  const { data: partner, error: partnerError } = await db.from('consignment_partners').select('user_id,customer_id').eq('id', shipment.partner_id).single()
-  if (partnerError || !partner) throw new Error('Parceiro não encontrado.')
-  const customer = await currentFiscalCustomer(db, partner.user_id, null, null, partner.customer_id)
-  if (!customer) throw new Error('Vá ao cadastro do cliente e atualize os dados antes de vender.')
-  assertFiscalCustomer(customer)
+  await assertConsignmentPartnerFiscalCustomer(db, shipment.partner_id)
 }

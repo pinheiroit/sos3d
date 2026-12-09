@@ -169,6 +169,13 @@
       "when": 1796843349656,
       "tag": "0023_restrict_public_site_images",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796843542073,
+      "tag": "0024_export_orders_to_consignment",
+      "breakpoints": true
     }
   ]
 }

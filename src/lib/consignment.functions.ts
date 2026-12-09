@@ -20,6 +20,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('return_status'), id, status: z.enum(['autorizada','em_transito','recebida','rejeitada']) }),
   z.object({ action: z.literal('inventory'), itemId: id, physicalQty: z.number().int().min(0).max(1000000), reason: note.min(5) }),
   z.object({ action: z.literal('inventory_resolve'), id, decision: z.enum(['sem_ajuste','perda_sem_cobranca','perda_com_cobranca']), reason: note.min(5) }),
+  z.object({ action: z.literal('export_order'), orderId: id, partnerId: id, notes: note }),
 ])
 export type ConsignmentInput = z.infer<typeof schema>
 
@@ -47,8 +48,54 @@ export const consignmentBoard = createServerFn({ method: 'GET' }).middleware([re
   return { partners: partners.data ?? [], shipments: shipments.data ?? [], items: items.data ?? [], sales: sales.data ?? [], settlements: settlements.data ?? [], payments: payments.data ?? [], returns: returns.data ?? [], inventories: inventories.data ?? [], events: events.data ?? [], products: products.data ?? [], isAdmin: roles.isAdmin }
 })
 
+export const consignmentOrderPartners = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const { db } = await access(context)
+  const { data: partnerRows, error } = await db.from('consignment_partners')
+    .select('id,customer_id,user_id,prices')
+    .eq('enabled', true)
+    .eq('blocked', false)
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(error.message)
+  const partners = partnerRows ?? []
+  const customerIds = partners.map(partner => partner.customer_id).filter((value): value is string => Boolean(value))
+  const userIds = partners.map(partner => partner.user_id).filter((value): value is string => Boolean(value))
+  const customers = customerIds.length
+    ? await db.from('customers').select('id,name,email').in('id', customerIds)
+    : { data: [], error: null }
+  const profiles = userIds.length
+    ? await db.from('profiles').select('id,full_name,email').in('id', userIds)
+    : { data: [], error: null }
+  if (customers.error || profiles.error) throw new Error('Não foi possível carregar os clientes habilitados.')
+  const customerById = new Map(customers.data.map(customer => [customer.id, customer]))
+  const profileById = new Map(profiles.data.map(profile => [profile.id, profile]))
+  return partners.map(partner => {
+    const customer = partner.customer_id ? customerById.get(partner.customer_id) : null
+    const profile = partner.user_id ? profileById.get(partner.user_id) : null
+    return {
+      id: partner.id,
+      customerId: partner.customer_id,
+      userId: partner.user_id,
+      name: customer?.name || profile?.full_name || profile?.email || 'Cliente cadastrado',
+      email: customer?.email || profile?.email || '',
+      prices: (partner.prices ?? {}) as Record<string, { supply: number; suggested: number }>,
+    }
+  })
+})
+
 export const manageConsignment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => schema.parse(input)).handler(async ({ context, data }) => {
   const { db } = await access(context)
+  if (data.action === 'export_order') {
+    const { assertConsignmentPartnerFiscalCustomer } = await import('./customer-fiscal.server')
+    await assertConsignmentPartnerFiscalCustomer(db, data.partnerId)
+    const { data: result, error } = await db.rpc('export_order_to_consignment', {
+      _order_id: data.orderId,
+      _partner_id: data.partnerId,
+      _notes: data.notes,
+      _actor: context.userId,
+    })
+    if (error) throw new Error(error.message)
+    return result
+  }
   if (data.action === 'partner' && data.key !== (data.userId ? `user:${data.userId}` : `customer:${data.customerId}`)) throw new Error('Vínculo de cliente inválido.')
   if (data.action === 'settle' && new Set(data.saleIds).size !== data.saleIds.length) throw new Error('Vendas repetidas no fechamento.')
   if (data.action === 'sale' || (data.action === 'inventory_resolve' && data.decision === 'perda_com_cobranca')) {
