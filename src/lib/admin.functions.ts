@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertFiscalCustomer } from "./customer-fiscal";
+import { nfeSalePriceSchema } from "./nfe-pricing";
 import type { Database } from "@/integrations/supabase/types";
 
 const specSchema = z.object({ label: z.string().max(120), value: z.string().max(400) });
@@ -777,7 +778,7 @@ const nfeItemSchema = z.object({
   totalCost: z.number().min(0).max(100_000_000),
   action: z.enum(["linked", "created", "ignored"]),
   productId: z.string().uuid().optional(),
-  salePrice: z.number().finite().min(0).max(10_000_000).optional(),
+  salePrice: nfeSalePriceSchema.optional(),
   newProduct: z.object({
     slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
     name: z.string().trim().min(2).max(180),
