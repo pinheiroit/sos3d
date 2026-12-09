@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Editar preço de venda durante entrada NF-e, calcular margem bruta e salvar preço/estoque juntos; verificar testes e fluxo autenticado.
 - [x] Validar vendedores marcados em Clientes e membros como referência do filtro e ranking, incluindo cadastrados sem vendas; três vendedores reais, 10 testes e filtro autenticado conferidos
 - [x] Adicionar filtro por vendedor e ranking de vendas ordenado por faturamento, compartilhados entre Visão geral e Pedidos; 8 testes e fluxo administrativo real validados
 - [x] Conferir a regra de nota fiscal em cadastro, venda online, televendas, consignação, integração individual/lote e emissão; diferenças corrigidas, 58 testes e navegador autenticado validados sem alterar registros concluídos

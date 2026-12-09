@@ -777,6 +777,7 @@ const nfeItemSchema = z.object({
   totalCost: z.number().min(0).max(100_000_000),
   action: z.enum(["linked", "created", "ignored"]),
   productId: z.string().uuid().optional(),
+  salePrice: z.number().finite().min(0).max(10_000_000).optional(),
   newProduct: z.object({
     slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
     name: z.string().trim().min(2).max(180),

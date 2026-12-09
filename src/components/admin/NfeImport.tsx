@@ -17,6 +17,7 @@ import { formatBRL } from "@/lib/catalog";
 import { useCategories } from "@/lib/categories";
 import { useSubcategories } from "@/lib/subcategories";
 import { normalizeProductName, parseNfeXml, productSlug, type ParsedNfe } from "@/lib/nfe";
+import { nfeMargin, nfeSalePriceSchema } from "@/lib/nfe-pricing";
 
 type Product = { id: string; name: string; slug: string; brand: string; category: string; subcategory: string; price: number; stock: number };
 type Action = "linked" | "created" | "ignored";
@@ -82,7 +83,7 @@ export function NfeImport({ products, onImported }: Props) {
       const saved = links.find((link) => link.supplier_document === invoice.supplierDocument && link.supplier_code === item.supplierCode);
       const exactName = products.find((product) => normalizeProductName(product.name) === normalizeProductName(item.description));
       const product = (saved && productById.get(saved.product_id)) || exactName;
-      if (product) return { action: "linked", productId: product.id, name: item.description, slug: productSlug(item.description), brand: product.brand, category: product.category, subcategory: product.subcategory, price: item.unitCost };
+      if (product) return { action: "linked", productId: product.id, name: item.description, slug: productSlug(item.description), brand: product.brand, category: product.category, subcategory: product.subcategory, price: product.price };
       return { action: "created", productId: undefined, name: item.description, slug: productSlug(item.description), brand: "SOS.3D", category: categories[0]?.slug ?? "filamentos", subcategory: "", price: item.unitCost };
     });
   }
@@ -105,7 +106,7 @@ export function NfeImport({ products, onImported }: Props) {
     }
     if (loaded.length) {
       setDrafts((current) => [...current, ...loaded]);
-      setActiveId((current) => current || loaded[0]!.id);
+      setActiveId((current) => current || loaded[0]?.id || "");
       toast.success(`${loaded.length} NF-e(s) carregada(s) para conferência.`);
     }
     setReading(false);
@@ -133,7 +134,9 @@ export function NfeImport({ products, onImported }: Props) {
 
   function confirmProductLink() {
     if (!productSearch?.selectedId) return;
-    updateDecision(productSearch.itemIndex, { action: "linked", productId: productSearch.selectedId });
+    const product = productById.get(productSearch.selectedId);
+    if (!product) return;
+    updateDecision(productSearch.itemIndex, { action: "linked", productId: product.id, price: product.price });
     setProductSearch(null);
   }
 
@@ -141,7 +144,8 @@ export function NfeImport({ products, onImported }: Props) {
     mutationFn: async (draft: Draft) => processNfeStockEntry({ data: {
       invoice: draft.invoice,
       items: draft.invoice.items.map((item, index) => {
-        const decision = draft.decisions[index]!;
+        const decision = draft.decisions[index];
+        if (!decision) throw new Error("Item sem decisão de entrada.");
         return {
           supplierCode: item.supplierCode,
           ean: item.ean,
@@ -150,13 +154,14 @@ export function NfeImport({ products, onImported }: Props) {
           unitCost: item.unitCost,
           totalCost: item.totalCost,
           action: decision.action,
+          ...(decision.action !== "ignored" ? { salePrice: decision.price } : {}),
           productId: decision.action === "linked" ? decision.productId : undefined,
           newProduct: decision.action === "created" ? { slug: decision.slug, name: decision.name, brand: decision.brand, category: decision.category, subcategory: decision.subcategory, price: decision.price } : undefined,
         };
       }),
     } }),
     onSuccess: (_, draft) => {
-      toast.success(`NF-e ${draft.invoice.number} processada. Estoques atualizados.`);
+      toast.success(`NF-e ${draft.invoice.number} processada. Estoques e preços atualizados.`);
       const remaining = drafts.filter((item) => item.id !== draft.id);
       setDrafts(remaining);
       setActiveId(remaining[0]?.id ?? "");
@@ -168,7 +173,7 @@ export function NfeImport({ products, onImported }: Props) {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Não foi possível processar a NF-e."),
   });
 
-  const invalid = active?.decisions.some((decision) => decision.action === "linked" ? !decision.productId : decision.action === "created" ? !decision.name || !decision.slug || !decision.category || decision.price < 0 : false);
+  const invalid = active?.decisions.some((decision) => decision.action !== "ignored" && (!nfeSalePriceSchema.safeParse(decision.price).success || (decision.action === "linked" ? !decision.productId : !decision.name || !decision.slug || !decision.category)));
   const affected = active?.decisions.filter((decision) => decision.action !== "ignored").length ?? 0;
 
   return (
@@ -206,11 +211,13 @@ export function NfeImport({ products, onImported }: Props) {
 
           <div className="rounded-2xl border border-border bg-card">
             <Table>
-              <TableHeader><TableRow><TableHead className="min-w-64">Item da nota</TableHead><TableHead>Qtd.</TableHead><TableHead>Custo</TableHead><TableHead className="min-w-72">Destino</TableHead><TableHead>Estoque</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead className="min-w-64">Item da nota</TableHead><TableHead>Qtd.</TableHead><TableHead>Custo unit.</TableHead><TableHead className="min-w-72">Destino</TableHead><TableHead className="min-w-44">Preço de venda (R$)</TableHead><TableHead className="min-w-40">Margem bruta</TableHead><TableHead>Estoque</TableHead></TableRow></TableHeader>
               <TableBody>
                 {active.invoice.items.map((item, index) => {
-                  const decision = active.decisions[index]!;
+                  const decision = active.decisions[index];
+                  if (!decision) return null;
                   const linked = decision.productId ? productById.get(decision.productId) : undefined;
+                  const margin = nfeMargin(item.unitCost, decision.price);
                   return <TableRow key={`${item.line}-${item.supplierCode}`}>
                     <TableCell><p className="font-medium">{item.description}</p><p className="mt-1 text-xs text-muted-foreground">Cód. {item.supplierCode}{item.ean ? ` · EAN ${item.ean}` : " · Sem GTIN"}</p></TableCell>
                     <TableCell className="font-semibold">+{item.quantity}</TableCell>
@@ -222,10 +229,12 @@ export function NfeImport({ products, onImported }: Props) {
                        </div>}
                       {decision.action === "created" && <div className="mt-2 grid gap-2">
                         <Input value={decision.name} onChange={(event) => updateDecision(index, { name: event.target.value, slug: productSlug(event.target.value) })} placeholder="Nome do produto" />
-                        <div className="grid grid-cols-2 gap-2"><Input value={decision.brand} onChange={(event) => updateDecision(index, { brand: event.target.value })} placeholder="Marca" /><Input type="number" min="0" step="0.01" value={decision.price} onChange={(event) => updateDecision(index, { price: Number(event.target.value) })} placeholder="Preço de venda (R$)" aria-label="Preço de venda em reais" /></div>
+                        <Input value={decision.brand} onChange={(event) => updateDecision(index, { brand: event.target.value })} placeholder="Marca" />
                         <div className="grid grid-cols-2 gap-2"><Select value={decision.category} onValueChange={(category) => updateDecision(index, { category, subcategory: "" })}><SelectTrigger><SelectValue placeholder="Categoria" /></SelectTrigger><SelectContent>{categories.map((category) => <SelectItem key={category.slug} value={category.slug}>{category.name}</SelectItem>)}</SelectContent></Select><Select value={decision.subcategory || "none"} onValueChange={(subcategory) => updateDecision(index, { subcategory: subcategory === "none" ? "" : subcategory })}><SelectTrigger><SelectValue placeholder="Subcategoria" /></SelectTrigger><SelectContent><SelectItem value="none">Sem subcategoria</SelectItem>{subcategories.filter((sub) => sub.category_slug === decision.category).map((sub) => <SelectItem key={sub.id} value={sub.slug}>{sub.name}</SelectItem>)}</SelectContent></Select></div>
                       </div>}
                     </TableCell>
+                    <TableCell>{decision.action === "ignored" ? "—" : <div className="space-y-1.5"><Input type="number" min="0" max="10000000" step="0.01" className="w-36" value={decision.price} disabled={mutation.isPending} onChange={(event) => updateDecision(index, { price: Number(event.target.value) })} aria-label={`Preço de venda do item ${index + 1}`} />{linked && <p className="text-xs text-muted-foreground">Atual: {money(linked.price)}</p>}</div>}</TableCell>
+                    <TableCell>{decision.action === "ignored" ? "—" : margin ? <div className={margin.profit < 0 ? "text-destructive" : "text-foreground"}><p className="font-semibold">{margin.percent === null ? "Sem margem percentual" : `${margin.percent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}</p><p className="mt-1 text-xs">{money(margin.profit)} / unidade</p>{margin.profit < 0 && <p className="mt-1 text-xs font-semibold">Abaixo do custo</p>}</div> : "Preço inválido"}</TableCell>
                     <TableCell>{decision.action === "ignored" ? <span className="text-muted-foreground">Sem alteração</span> : linked ? <span>{linked.stock} → <strong>{linked.stock + Math.round(item.quantity)}</strong></span> : <span>0 → <strong>{Math.round(item.quantity)}</strong></span>}</TableCell>
                   </TableRow>;
                 })}
@@ -233,8 +242,9 @@ export function NfeImport({ products, onImported }: Props) {
             </Table>
           </div>
 
-          {invalid && <Alert variant="destructive"><AlertCircle /><AlertTitle>Há itens incompletos</AlertTitle><AlertDescription>Selecione o produto existente ou preencha todos os dados obrigatórios do novo produto.</AlertDescription></Alert>}
-          <div className="flex justify-end"><Button size="lg" variant="cta" disabled={Boolean(invalid) || mutation.isPending || affected === 0} onClick={() => mutation.mutate(active)}>{mutation.isPending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Confirmar entrada e atualizar estoque</Button></div>
+          <p className="text-sm text-muted-foreground">Margem bruta = (preço de venda − custo unitário da nota) ÷ preço de venda. Não inclui frete, impostos ou taxas.</p>
+          {invalid && <Alert variant="destructive"><AlertCircle /><AlertTitle>Há itens incompletos</AlertTitle><AlertDescription>Selecione o produto existente, preencha os dados do novo produto e informe um preço válido.</AlertDescription></Alert>}
+          <div className="flex justify-end"><Button size="lg" variant="cta" className="h-auto whitespace-normal py-3" disabled={Boolean(invalid) || mutation.isPending || affected === 0} onClick={() => mutation.mutate(active)}>{mutation.isPending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Confirmar entrada e atualizar estoque e preços</Button></div>
         </>
       )}
 
