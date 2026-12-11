@@ -2141,15 +2141,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      export_order_to_consignment: {
-        Args: {
-          _actor: string
-          _notes: string
-          _order_id: string
-          _partner_id: string
-        }
-        Returns: Json
-      }
+      export_order_to_consignment:
+        | {
+            Args: {
+              _actor: string
+              _notes: string
+              _order_id: string
+              _partner_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _actor: string
+              _notes: string
+              _order_id: string
+              _partner_id: string
+              _prices: Json
+            }
+            Returns: Json
+          }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

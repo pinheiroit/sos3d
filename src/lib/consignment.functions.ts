@@ -20,7 +20,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('return_status'), id, status: z.enum(['autorizada','em_transito','recebida','rejeitada']) }),
   z.object({ action: z.literal('inventory'), itemId: id, physicalQty: z.number().int().min(0).max(1000000), reason: note.min(5) }),
   z.object({ action: z.literal('inventory_resolve'), id, decision: z.enum(['sem_ajuste','perda_sem_cobranca','perda_com_cobranca']), reason: note.min(5) }),
-  z.object({ action: z.literal('export_order'), orderId: id, partnerId: id, notes: note }),
+  z.object({ action: z.literal('export_order'), orderId: id, partnerId: id, notes: note, prices: z.record(id, money.positive()).optional() }),
 ])
 export type ConsignmentInput = z.infer<typeof schema>
 
@@ -92,6 +92,7 @@ export const manageConsignment = createServerFn({ method: 'POST' }).middleware([
       _partner_id: data.partnerId,
       _notes: data.notes,
       _actor: context.userId,
+      _prices: data.prices ?? {},
     })
     if (error) throw new Error(error.message)
     return result

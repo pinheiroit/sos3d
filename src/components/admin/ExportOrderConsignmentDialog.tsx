@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { formatBRL } from '@/lib/catalog'
@@ -32,12 +33,14 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
 }) {
   const [partnerId, setPartnerId] = useState('')
   const [notes, setNotes] = useState('')
+  const [prices, setPrices] = useState<Record<string, string>>({})
   const partnersFn = useServerFn(consignmentOrderPartners)
   const manageFn = useServerFn(manageConsignment)
   const queryClient = useQueryClient()
   const partners = useQuery({ queryKey: ['consignment-order-partners'], queryFn: partnersFn, enabled: Boolean(order) })
 
   useEffect(() => {
+    setPrices({})
     if (!order) {
       setPartnerId('')
       setNotes('')
@@ -52,14 +55,17 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
   }, [order, partners.data])
 
   const partner = partners.data?.find(item => item.id === partnerId)
-  const lines = useMemo(() => orderExportLines(order?.order_items ?? [], partner?.prices ?? {}), [order, partner])
+  const lines = useMemo(() => orderExportLines(order?.order_items ?? [], partner?.prices ?? {}, prices), [order, partner, prices])
   const missing = missingOrderExportPrices(lines)
   const total = orderExportTotal(lines)
 
   const mutation = useMutation({
     mutationFn: async () => {
       if (!order || !partnerId) throw new Error('Selecione o cliente habilitado para consignação.')
-      return await manageFn({ data: { action: 'export_order', orderId: order.id, partnerId, notes } })
+      if (missing.length) throw new Error('Informe um preço de fornecimento válido para todos os produtos.')
+      const exportPrices: Record<string, number> = {}
+      for (const line of lines) if (line.productId && line.supply !== null) exportPrices[line.productId] = line.supply
+      return await manageFn({ data: { action: 'export_order', orderId: order.id, partnerId, notes, prices: exportPrices } })
     },
     onSuccess: result => {
       const exported = result as { number?: number; total?: number }
@@ -86,7 +92,7 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
         </div>
         <div className="space-y-2">
           <Label htmlFor="consignment-order-partner">Cliente habilitado para consignação</Label>
-          <Select value={partnerId} onValueChange={setPartnerId} disabled={partners.isPending || mutation.isPending}>
+          <Select value={partnerId} onValueChange={value => { setPartnerId(value); setPrices({}) }} disabled={partners.isPending || mutation.isPending}>
             <SelectTrigger id="consignment-order-partner" aria-label="Cliente habilitado para consignação">
               <SelectValue placeholder={partners.isPending ? 'Carregando clientes…' : 'Selecione o parceiro'} />
             </SelectTrigger>
@@ -104,9 +110,14 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
               <p className="break-words font-medium">{line.qty} × {line.name}</p>
               <p className="text-muted-foreground">Venda original: {formatBRL(line.retailUnit)} / un.</p>
             </div>
-            <p className="sm:text-right">{line.supply === null ? <span className="text-destructive">Fornecimento não cadastrado</span> : <>{formatBRL(line.supply)} / un. · <strong>{formatBRL(line.total)}</strong></>}</p>
+            <div className="space-y-1 sm:w-44">
+              <Label htmlFor={`supply-${index}`}>Fornecimento R$ / un.</Label>
+              <Input id={`supply-${index}`} type="number" inputMode="decimal" min="0.01" max="100000000" step="0.01" disabled={!line.productId || mutation.isPending} value={line.productId ? prices[line.productId] ?? partner.prices[line.productId]?.supply ?? '' : ''} onChange={event => { const productId = line.productId; if (productId) setPrices(previous => ({ ...previous, [productId]: event.target.value })) }} />
+              <p className="sm:text-right">Total: <strong>{formatBRL(line.total)}</strong></p>
+              {!line.productId && <p className="text-destructive">Item sem vínculo com o catálogo.</p>}
+            </div>
           </div>)}
-          {missing.length > 0 && <p role="alert" className="text-sm text-destructive">Cadastre o preço de fornecimento dos itens destacados nas condições do parceiro antes de exportar.</p>}
+          {missing.length > 0 && <p role="alert" className="text-sm text-destructive">Informe o preço de fornecimento dos itens acima; não é necessário cadastrá-lo previamente no parceiro.</p>}
           <div className="flex flex-wrap justify-between gap-2 text-sm">
             <span>Total original do pedido: {formatBRL(Number(order?.total ?? 0))}</span>
             <strong>Total a receber pelo fornecimento: {formatBRL(total)}</strong>
@@ -114,7 +125,7 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
         </div>}
         <div className="space-y-2">
           <Label htmlFor="consignment-order-notes">Observações da remessa (opcional)</Label>
-          <Textarea id="consignment-order-notes" value={notes} onChange={event => setNotes(event.target.value)} maxLength={4000} placeholder="Conferência, lote ou outra informação da operação" />
+          <Textarea id="consignment-order-notes" disabled={mutation.isPending} value={notes} onChange={event => setNotes(event.target.value)} maxLength={4000} placeholder="Conferência, lote ou outra informação da operação" />
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border p-4">

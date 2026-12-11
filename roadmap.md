@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Permitir informar fornecimento na exportação sem cadastro prévio por produto e salvar condições do parceiro atomicamente; 31 testes e exportação autenticada de 2 unidades a R$65 validados, pedido vinculado após reabertura, estoque 10 inalterado e registros temporários removidos.
 - [x] Exportar pedido comum para consignação com cliente habilitado, preço de fornecimento, vínculo antiduplicidade, vendas prontas para fechamento e sem segunda baixa de estoque; fluxo autenticado validado com 2 unidades a R$65, estoque inalterado, duplicidade bloqueada e teste removido.
 - [x] Editar preço de venda durante entrada NF-e, calcular margem bruta e salvar preço/estoque juntos; quatro testes e duas entradas autenticadas validadas (custo R$60, preços R$100/R$120, margens 40%/50%); registros temporários removidos.
 - [x] Validar vendedores marcados em Clientes e membros como referência do filtro e ranking, incluindo cadastrados sem vendas; três vendedores reais, 10 testes e filtro autenticado conferidos

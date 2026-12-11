@@ -22,10 +22,11 @@ export function orderExportBlockReason(order: ConsignmentOrderSource) {
   return null
 }
 
-export function orderExportLines(items: ConsignmentOrderItem[], prices: NegotiatedPrices) {
+export function orderExportLines(items: ConsignmentOrderItem[], prices: NegotiatedPrices, overrides: Record<string, string> = {}) {
   return items.map(item => {
-    const negotiated = item.product_id ? Number(prices[item.product_id]?.supply ?? 0) : 0
-    const supply = negotiated > 0 ? negotiated : null
+    const override = item.product_id ? overrides[item.product_id] : undefined
+    const negotiated = override !== undefined ? Number(override.replace(',', '.')) : item.product_id ? Number(prices[item.product_id]?.supply ?? 0) : 0
+    const supply = Number.isFinite(negotiated) && negotiated > 0 && negotiated <= 100000000 && Math.abs(negotiated * 100 - Math.round(negotiated * 100)) < 0.000001 ? negotiated : null
     return {
       productId: item.product_id,
       name: item.product_name,

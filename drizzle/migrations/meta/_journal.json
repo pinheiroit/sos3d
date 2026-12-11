@@ -176,6 +176,13 @@
       "when": 1796843542073,
       "tag": "0024_export_orders_to_consignment",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797024338856,
+      "tag": "0025_export_consignment_supply_prices",
+      "breakpoints": true
     }
   ]
 }
