@@ -71,14 +71,17 @@ export function ProductCard({ product }: { product: Product }) {
 
         <div className="mt-auto min-w-0 pt-2.5 sm:pt-4">
           {product.promotion && (
-            <p className="mb-1 text-[10px] font-semibold text-brand sm:text-xs">{product.promotion.label}</p>
+            <p className="mb-1 text-[10px] font-semibold text-brand sm:text-xs">{product.promotion.label} · {product.promotion.percent}% de desconto</p>
           )}
           {product.oldPrice && (
-            <p className="text-xs text-muted-foreground line-through">
-              {formatBRL(product.oldPrice)}
+            <p className="text-xs text-muted-foreground">
+              De <s>{formatBRL(product.oldPrice)}</s>
             </p>
           )}
           <p className="truncate text-base font-bold text-brand sm:text-xl">{formatBRL(product.price)}</p>
+          {product.promotion && product.oldPrice && (
+            <p className="mt-1 text-[10px] font-semibold text-brand sm:text-xs">Economize {formatBRL(product.oldPrice - product.price)} por unidade</p>
+          )}
           {rules.pixDiscountPercent > 0 && (
             <p className="text-xs font-medium text-success">
               {formatBRL(pix)} à vista no Pix ({rules.pixDiscountPercent}% off)

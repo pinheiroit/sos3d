@@ -24,6 +24,12 @@ describe("promoções por marca e ordem de prioridade", () => {
     expect(productFeatureBadge("FOSCO")).toBe("FOSCO");
   });
 
+  it("usa a base real dos 10% como preço original, não um preço histórico", () => {
+    const r = rules([promo({ id: "natal", scope: "category", target: "filamentos", percent: 10 })]);
+    expect(applyCatalogPromotion({ ...filament, price: 135, oldPrice: 140 }, r))
+      .toMatchObject({ oldPrice: 135, price: 121.5, promotion: { percent: 10 } });
+  });
+
   it("aplica a promoção somente aos produtos selecionados, sem acumular com a marca", () => {
     const selected = promo({ id: "produtos", scope: "product", productSlugs: [filament.slug, "pla-branco"], percent: 12 });
     const r = rules([selected, promo({ id: "marca", scope: "brand", target: SUNLU, percent: 20 })]);

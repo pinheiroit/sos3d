@@ -3,6 +3,7 @@ import { type Product } from "@/lib/catalog";
 import { useProducts } from "@/lib/products";
 import { captureVisit, currentDevice, getCartSessionId, resetCartSessionId } from "@/lib/cart-tracking";
 import { trackCart } from "@/lib/cart-tracking.functions";
+import { cartPriceSummary } from "@/lib/cart-pricing";
 
 type CheckoutContact = { name: string; email: string; phone: string };
 
@@ -13,6 +14,8 @@ type CartContextValue = {
   items: { product: Product; qty: number }[];
   count: number;
   subtotal: number;
+  originalSubtotal: number;
+  productDiscount: number;
   add: (slug: string, qty?: number) => void;
   setQty: (slug: string, qty: number) => void;
   remove: (slug: string) => void;
@@ -117,7 +120,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       lines,
       items,
       count: items.reduce((s, i) => s + i.qty, 0),
-      subtotal: items.reduce((s, i) => s + i.qty * i.product.price, 0),
+      ...cartPriceSummary(items),
       add,
       setQty,
       remove,

@@ -69,7 +69,7 @@ function whatsappLink(phone: string, order: OrderResult, customerName: string) {
 }
 
 function CheckoutPage() {
-  const { items, subtotal, clear, trackCheckout } = useCart();
+  const { items, subtotal, originalSubtotal, productDiscount, clear, trackCheckout } = useCart();
   const [done, setDone] = useState<OrderResult | null>(null);
   const [pagamento, setPagamento] = useState("pix");
   const [sending, setSending] = useState(false);
@@ -435,13 +435,33 @@ function CheckoutPage() {
             ))}
           </ul>
           <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Valor dos produtos</dt>
+              <dd>{formatBRL(originalSubtotal)}</dd>
+            </div>
+            {productDiscount > 0 && (
+              <div className="flex justify-between gap-3 rounded-lg bg-secondary p-3 text-brand">
+                <dt className="font-semibold">Desconto obtido nos produtos</dt>
+                <dd className="shrink-0 font-bold">−{formatBRL(productDiscount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Subtotal dos produtos</dt>
+              <dd>{formatBRL(subtotal)}</dd>
+            </div>
+            {isCard && baseSubtotal !== subtotal && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Ajuste do parcelamento</dt>
+                <dd>{formatBRL(baseSubtotal - subtotal)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Frete</dt>
               <dd>{frete === 0 ? "Grátis" : formatBRL(frete)}</dd>
             </div>
             {desconto > 0 && (
               <div className="flex justify-between">
-                <dt className="text-muted-foreground">Desconto</dt>
+                <dt className="text-muted-foreground">Desconto da forma de pagamento</dt>
                 <dd>-{formatBRL(desconto)}</dd>
               </div>
             )}

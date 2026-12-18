@@ -188,7 +188,7 @@ export function applyCatalogPromotion<T extends PromoProduct & { price: number; 
   const percent = Math.min(90, promo.percent);
   return {
     ...product,
-    oldPrice: product.oldPrice ?? product.price,
+    oldPrice: product.price,
     price: round2(product.price * (1 - percent / 100)),
     promotion: { label: promo.label, percent },
   };

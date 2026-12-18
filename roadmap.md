@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Evidenciar preço original e economia na pesquisa e no carrinho, com valor dos produtos e desconto acima do subtotal; demonstração mantida na finalização sem reaplicar desconto; 15 testes e pesquisa do catálogo, quantidades, carrinho misto, remoção e finalização móvel conferidos sem concluir pedido.
 - [x] Exibir selo automático da promoção aplicada nos cartões e detalhes, sem indicar promoções antigas em produtos fora da regra; 10 testes e loja conferida em filamentos, impressoras, detalhes, página inicial e celular.
 - [x] Seleção múltipla de produtos nas promoções com pesquisa, marca, categoria e disponibilidade; seleção de resultados preservada entre filtros, compatibilidade e prioridade sem acumular. Oito testes e telas desktop/celular conferidos sem salvar promoção real.
 - [x] Marca do produto vinculada ao cadastro de marcas (lista no cadastro de produto), desconto por marca e ordem de prioridade sem somar promoções; 4 testes e telas conferidas sem salvar promoção real

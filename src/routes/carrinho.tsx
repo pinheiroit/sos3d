@@ -19,7 +19,7 @@ export const Route = createFileRoute("/carrinho")({
 });
 
 function CartPage() {
-  const { items, subtotal, setQty, remove } = useCart();
+  const { items, subtotal, originalSubtotal, productDiscount, setQty, remove } = useCart();
   const rules = usePricing();
   const frete = shippingFor(subtotal, rules);
 
@@ -64,6 +64,9 @@ function CartPage() {
                     {product.name}
                   </Link>
                   <p className="mt-1 text-sm text-muted-foreground">{product.subtitle}</p>
+                  {product.promotion && (
+                    <p className="mt-2 text-sm font-semibold text-brand">{product.promotion.label} · {product.promotion.percent}% de desconto</p>
+                  )}
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex h-10 items-center rounded-lg border border-border">
@@ -84,7 +87,12 @@ function CartPage() {
                       </button>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className="font-bold text-brand">{formatBRL(product.price * qty)}</span>
+                      <div className="text-right">
+                        {product.oldPrice && product.oldPrice > product.price && (
+                          <p className="text-xs text-muted-foreground">De <s>{formatBRL(product.oldPrice * qty)}</s></p>
+                        )}
+                        <span className="font-bold text-brand">{formatBRL(product.price * qty)}</span>
+                      </div>
                       <button
                         onClick={() => remove(product.slug)}
                         className="text-muted-foreground transition-colors hover:text-destructive"
@@ -102,6 +110,16 @@ function CartPage() {
           <aside className="h-fit rounded-xl border border-border bg-card p-6 lg:sticky lg:top-28">
             <h2 className="text-lg font-semibold">Resumo do pedido</h2>
             <dl className="mt-5 space-y-3 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">Valor dos produtos</dt>
+                <dd className="shrink-0 font-medium">{formatBRL(originalSubtotal)}</dd>
+              </div>
+              {productDiscount > 0 && (
+                <div className="flex justify-between gap-3 rounded-lg bg-secondary p-3 text-brand">
+                  <dt className="font-semibold">Desconto obtido</dt>
+                  <dd className="shrink-0 font-bold">−{formatBRL(productDiscount)}</dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Subtotal</dt>
                 <dd className="font-medium">{formatBRL(subtotal)}</dd>
@@ -115,6 +133,7 @@ function CartPage() {
                 <dd className="text-xl font-extrabold text-brand">{formatBRL(subtotal + frete)}</dd>
               </div>
             </dl>
+            {productDiscount > 0 && <p className="mt-3 text-xs text-muted-foreground">Você economizou {formatBRL(productDiscount)}! O subtotal já inclui esse desconto.</p>}
             <Button asChild variant="cta" size="lg" className="mt-6 w-full">
               <Link to="/checkout">
                 Finalizar compra <ArrowRight />
