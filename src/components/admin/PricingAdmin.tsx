@@ -16,15 +16,17 @@ import {
 import { savePricingRules } from "@/lib/pricing.functions";
 import { useCategories } from "@/lib/categories";
 import { adminListBrands } from "@/lib/site-content.functions";
+import { PromoProductSelector } from "./PromoProductSelector";
+import type { PromotionSelectableProduct } from "@/lib/promotion-products";
 
 const scopeLabels: Record<PromoRule["scope"], string> = {
   all: "Todos os produtos",
   category: "Categoria",
   brand: "Marca",
-  product: "Produto (slug)",
+  product: "Produtos selecionados",
 };
 
-export function PricingAdmin() {
+export function PricingAdmin({ products }: { products: PromotionSelectableProduct[] }) {
   const queryClient = useQueryClient();
   const rules = useQuery(pricingQueryOptions);
   const { categories } = useCategories();
@@ -228,7 +230,7 @@ export function PricingAdmin() {
                   className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={promo.scope}
                   onChange={(e) =>
-                    updatePromo(promo.id, { scope: e.target.value as PromoRule["scope"], target: "" })
+                    updatePromo(promo.id, { scope: e.target.value as PromoRule["scope"], target: "", productSlugs: [] })
                   }
                 >
                   {Object.entries(scopeLabels).map(([value, label]) => (
@@ -267,6 +269,10 @@ export function PricingAdmin() {
                       </option>
                     ))}
                   </select>
+                ) : promo.scope === "product" ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {(promo.productSlugs ?? (promo.target ? [promo.target] : [])).length} produto(s) selecionado(s)
+                  </p>
                 ) : (
                   <Input
                     className="mt-1"
@@ -303,6 +309,15 @@ export function PricingAdmin() {
               >
                 <Trash2 />
               </Button>
+              {promo.scope === "product" && (
+                <div className="min-w-0 md:col-span-7">
+                  <PromoProductSelector
+                    products={products}
+                    selected={promo.productSlugs ?? (promo.target ? [promo.target] : [])}
+                    onChange={(productSlugs) => updatePromo(promo.id, { productSlugs, target: "" })}
+                  />
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -313,7 +328,9 @@ export function PricingAdmin() {
         disabled={save.isPending}
         onClick={() => {
           const incomplete = state.promos.find(
-            (p) => p.active && p.scope !== "all" && !p.target.trim(),
+            (p) => p.active && p.scope !== "all" && (p.scope === "product"
+              ? !(p.productSlugs ?? (p.target ? [p.target] : [])).length
+              : !p.target.trim()),
           );
           if (incomplete) {
             toast.error(`Escolha onde aplicar a promoção "${incomplete.label}"`);

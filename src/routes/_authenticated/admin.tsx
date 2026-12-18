@@ -2042,7 +2042,7 @@ function AdminPage() {
         </TabsContent>
 
         <TabsContent value="regras" className="mt-6">
-          <PricingAdmin />
+          <PricingAdmin products={overview.data?.products ?? []} />
         </TabsContent>
 
         <TabsContent value="taxas" className="mt-6">

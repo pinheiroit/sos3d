@@ -7,6 +7,7 @@ const promoSchema = z.object({
   label: z.string().trim().min(1).max(120),
   scope: z.enum(["all", "category", "brand", "product"]),
   target: z.string().trim().max(160).default(""),
+  productSlugs: z.array(z.string().trim().min(1).max(160)).max(10_000).optional(),
   percent: z.number().min(0).max(90),
   active: z.boolean().default(true),
 });

@@ -7,6 +7,7 @@ export type PromoRule = {
   label: string;
   scope: "all" | "category" | "brand" | "product";
   target: string;
+  productSlugs?: string[];
   percent: number;
   active: boolean;
 };
@@ -150,6 +151,9 @@ function promoMatches(p: PromoRule, product: PromoProduct) {
   if (!p.active || !(p.percent > 0)) return false;
   const target = (p.target ?? "").trim();
   if (p.scope === "all") return true;
+  if (p.scope === "product" && p.productSlugs) {
+    return p.productSlugs.some((slug) => slug.toLowerCase() === product.slug.toLowerCase());
+  }
   if (!target) return false;
   if (p.scope === "category") return product.category.toLowerCase() === target.toLowerCase();
   if (p.scope === "brand") {

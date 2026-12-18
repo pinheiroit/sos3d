@@ -12,6 +12,20 @@ const rules = (promos: PromoRule[]) => ({ ...defaultPricingRules, promos });
 const filament = { slug: "pla-preto-sunlu", category: "filamentos", brand: "SUNLU", brandId: SUNLU, price: 100 };
 
 describe("promoções por marca e ordem de prioridade", () => {
+  it("aplica a promoção somente aos produtos selecionados, sem acumular com a marca", () => {
+    const selected = promo({ id: "produtos", scope: "product", productSlugs: [filament.slug, "pla-branco"], percent: 12 });
+    const r = rules([selected, promo({ id: "marca", scope: "brand", target: SUNLU, percent: 20 })]);
+    expect(effectivePrice(filament, r)).toBe(88);
+    expect(promoPercentFor({ ...filament, slug: "pla-branco" }, r)).toBe(12);
+    expect(promoPercentFor({ ...filament, slug: "pla-verde" }, r)).toBe(20);
+  });
+
+  it("preserva a promoção antiga por slug e não aplica uma seleção vazia", () => {
+    const legacy = promo({ id: "antiga", scope: "product", target: filament.slug, percent: 10 });
+    expect(promoPercentFor(filament, rules([legacy]))).toBe(10);
+    expect(promoPercentFor(filament, rules([{ ...legacy, productSlugs: [] }]))).toBe(0);
+  });
+
   it("aplica o desconto da marca vinculada ao produto", () => {
     const r = rules([promo({ id: "marca", scope: "brand", target: SUNLU, percent: 15 })]);
     expect(promoPercentFor(filament, r)).toBe(15);

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Seleção múltipla de produtos nas promoções com pesquisa, marca, categoria e disponibilidade; seleção de resultados preservada entre filtros, compatibilidade e prioridade sem acumular. Oito testes e telas desktop/celular conferidos sem salvar promoção real.
 - [x] Marca do produto vinculada ao cadastro de marcas (lista no cadastro de produto), desconto por marca e ordem de prioridade sem somar promoções; 4 testes e telas conferidas sem salvar promoção real
 - [x] Permitir informar fornecimento na exportação sem cadastro prévio por produto e salvar condições do parceiro atomicamente; 31 testes e exportação autenticada de 2 unidades a R$65 validados, pedido vinculado após reabertura, estoque 10 inalterado e registros temporários removidos.
 - [x] Exportar pedido comum para consignação com cliente habilitado, preço de fornecimento, vínculo antiduplicidade, vendas prontas para fechamento e sem segunda baixa de estoque; fluxo autenticado validado com 2 unidades a R$65, estoque inalterado, duplicidade bloqueada e teste removido.
