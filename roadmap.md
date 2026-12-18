@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Televendas: opção “Apenas produtos com estoque” combinada à pesquisa por texto; três testes do filtro e onze de preços passaram. Navegador conferido no computador e celular: 234 resultados reduzidos a 172 com saldo positivo, desmarcar restaura resultados, estado vazio verificado sem gerar pedido.
 - [x] Desconto do operador em reais no resumo das Televendas, limite percentual próprio em Regras de preço (após descontos existentes, sem frete) e validação no fechamento; 24 testes passaram. Padrão zero e edição do limite conferidos; desconto válido, excesso e celular conferidos com limite de 10% simulado, sem gravar regra nem pedido real.
 - [x] Alinhar Televendas às regras de preço: original e promoção por item, desconto total antes do subtotal, parcelamento e frete separados; 18 testes passaram e busca, quantidade, resumo no computador e celular conferidos sem gerar pedido.
 - [x] Mostrar todos os produtos filtrados nas Televendas em uma lista com rolagem; pesquisa PLA com 226 resultados, rolagem, seleção além do oitavo item, celular sem transbordamento e pesquisa sem resultados conferidos sem gerar pedido.

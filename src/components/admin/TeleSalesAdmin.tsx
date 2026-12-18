@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -20,6 +21,7 @@ import { missingFiscalFields } from "@/lib/customer-fiscal";
 import { formatBRL } from "@/lib/catalog";
 import { applyCatalogPromotion, normalizeRules, pricingQueryOptions, type PromoProduct, type Quote } from "@/lib/pricing";
 import { telesalesPriceSummary } from "@/lib/telesales-pricing";
+import { filterTelesalesProducts } from "@/lib/telesales-products";
 import {
   createSalesOrder,
   deleteCustomer,
@@ -66,6 +68,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
 
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
   const [productSearch, setProductSearch] = useState("");
+  const [onlyInStock, setOnlyInStock] = useState(false);
   const [items, setItems] = useState<{ slug: string; qty: number }[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<"pix" | "boleto" | "cartao">("pix");
   const [installmentMonths, setInstallmentMonths] = useState("1");
@@ -95,10 +98,8 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const selectedCustomer = rows.find((c) => c.key === selectedCustomerId) ?? null;
 
   const productMatches = useMemo(() => {
-    const q = normalize(productSearch.trim());
-    if (!q) return [];
-    return pricedProducts.filter((p) => normalize(`${p.name} ${p.brand} ${p.slug}`).includes(q));
-  }, [pricedProducts, productSearch]);
+    return filterTelesalesProducts(pricedProducts, productSearch, onlyInStock);
+  }, [pricedProducts, productSearch, onlyInStock]);
 
   const cart = items
     .map((i) => ({ ...i, product: pricedProducts.find((p) => p.slug === i.slug) }))
@@ -336,6 +337,10 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
             value={productSearch}
             onChange={(e) => setProductSearch(e.target.value)}
           />
+          <div className="mt-3 flex items-center gap-2">
+            <Switch id="televendas-apenas-estoque" checked={onlyInStock} onCheckedChange={setOnlyInStock} />
+            <Label htmlFor="televendas-apenas-estoque">Apenas produtos com estoque</Label>
+          </div>
           {productMatches.length > 0 && (
             <>
             <p className="mt-2 text-xs text-muted-foreground" role="status">
@@ -368,7 +373,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
             </>
           )}
           {productSearch.trim() && productMatches.length === 0 && (
-            <p className="mt-2 text-sm text-muted-foreground" role="status">Nenhum produto encontrado com esse texto.</p>
+            <p className="mt-2 text-sm text-muted-foreground" role="status">{onlyInStock ? "Nenhum produto com estoque encontrado com esse texto." : "Nenhum produto encontrado com esse texto."}</p>
           )}
         </div>
 
