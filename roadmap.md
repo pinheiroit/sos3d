@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Mostrar todos os produtos filtrados nas Televendas em uma lista com rolagem; pesquisa PLA com 226 resultados, rolagem, seleção além do oitavo item, celular sem transbordamento e pesquisa sem resultados conferidos sem gerar pedido.
 - [x] Deixar a seleção de produtos participantes acessível diretamente em cada regra de promoção; botão, filtros, seleção e limpeza conferidos no computador e celular sem salvar regras reais; 11 testes passaram.
 - [x] Evidenciar preço original e economia na pesquisa e no carrinho, com valor dos produtos e desconto acima do subtotal; demonstração mantida na finalização sem reaplicar desconto; 15 testes e pesquisa do catálogo, quantidades, carrinho misto, remoção e finalização móvel conferidos sem concluir pedido.
 - [x] Exibir selo automático da promoção aplicada nos cartões e detalhes, sem indicar promoções antigas em produtos fora da regra; 10 testes e loja conferida em filamentos, impressoras, detalhes, página inicial e celular.

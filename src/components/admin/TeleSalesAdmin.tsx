@@ -84,9 +84,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const productMatches = useMemo(() => {
     const q = normalize(productSearch.trim());
     if (!q) return [];
-    return products
-      .filter((p) => normalize(`${p.name} ${p.brand} ${p.slug}`).includes(q))
-      .slice(0, 8);
+    return products.filter((p) => normalize(`${p.name} ${p.brand} ${p.slug}`).includes(q));
   }, [products, productSearch]);
 
   const cart = items
@@ -309,23 +307,35 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
           </div>
         )}
         <div className="mt-4">
-          <Label>Adicionar produto</Label>
+          <Label htmlFor="televendas-produto">Adicionar produto</Label>
           <Input
+            id="televendas-produto"
+            aria-controls="televendas-resultados"
             className="mt-1"
             placeholder="Digite o nome ou a marca do produto"
             value={productSearch}
             onChange={(e) => setProductSearch(e.target.value)}
           />
           {productMatches.length > 0 && (
-            <div className="mt-2 space-y-1 rounded-lg border border-border p-2">
+            <>
+            <p className="mt-2 text-xs text-muted-foreground" role="status">
+              {productMatches.length} produto(s) encontrado(s). Role a lista para ver todos.
+            </p>
+            <div
+              id="televendas-resultados"
+              role="region"
+              aria-label="Produtos encontrados"
+              tabIndex={0}
+              className="mt-2 max-h-80 space-y-1 overflow-y-scroll overscroll-contain rounded-lg border border-border p-2 focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {productMatches.map((p) => (
                 <button
                   key={p.slug}
                   type="button"
-                  className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                  className="flex w-full flex-col items-start gap-1 rounded px-2 py-2 text-left text-sm hover:bg-muted sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-2"
                   onClick={() => addItem(p.slug)}
                 >
-                  <span className="min-w-0 truncate">
+                  <span className="min-w-0 break-words">
                     {p.name} <span className="text-muted-foreground">· {p.brand}</span>
                   </span>
                   <span className="shrink-0 text-muted-foreground">
@@ -334,6 +344,10 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                 </button>
               ))}
             </div>
+            </>
+          )}
+          {productSearch.trim() && productMatches.length === 0 && (
+            <p className="mt-2 text-sm text-muted-foreground" role="status">Nenhum produto encontrado com esse texto.</p>
           )}
         </div>
 
