@@ -801,6 +801,7 @@ export type Database = {
       }
       customers: {
         Row: {
+          active: boolean
           city: string
           complement: string
           created_at: string
@@ -821,6 +822,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          active?: boolean
           city?: string
           complement?: string
           created_at?: string
@@ -840,6 +842,7 @@ export type Database = {
           zip?: string
         }
         Update: {
+          active?: boolean
           city?: string
           complement?: string
           created_at?: string

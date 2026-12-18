@@ -76,7 +76,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const [orderNotes, setOrderNotes] = useState("");
   const [manualDiscount, setManualDiscount] = useState("");
 
-  const rows: UnifiedCustomer[] = customers.data ?? [];
+  const rows: UnifiedCustomer[] = (customers.data ?? []).filter((customer) => customer.active);
   const counts = useMemo(
     () => ({
       todos: rows.length,

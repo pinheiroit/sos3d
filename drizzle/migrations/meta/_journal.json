@@ -190,6 +190,13 @@
       "when": 1797554731678,
       "tag": "0026_link_products_to_brands",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797559347580,
+      "tag": "0027_add_customer_active_status",
+      "breakpoints": true
     }
   ]
 }

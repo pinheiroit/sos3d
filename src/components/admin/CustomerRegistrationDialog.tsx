@@ -95,8 +95,9 @@ export function CustomerRegistrationDialog({ form, setForm }: {
                 <Label className="cursor-pointer font-semibold" htmlFor="customer-requires-invoice">Cliente precisa de nota fiscal</Label>
               </div>
               <div className="sm:col-span-2">
-                <Label>Nome*</Label>
+                <Label htmlFor="customer-name">Nome*</Label>
                 <Input
+                  id="customer-name"
                   className="mt-1"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}

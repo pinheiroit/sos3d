@@ -28,6 +28,8 @@ import {
   Tags,
   Trash2,
   Truck,
+  UserCheck,
+  UserX,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -127,13 +129,20 @@ import {
   quickUpdateProduct,
   saveProduct,
   listCustomers,
+  setCustomerActive,
   setMembership,
   setMemberAdmin,
   setMemberPassword,
   sendMemberPasswordReset,
   updateMemberProfile,
   updateOrderStatus,
+  type UnifiedCustomer,
 } from "@/lib/admin.functions";
+import {
+  defaultCustomerStatusFilter,
+  filterCustomersByStatus,
+  type CustomerStatusFilter,
+} from "@/lib/customer-status";
 import { adminListBrands } from "@/lib/site-content.functions";
 
 type MemberForm = {
@@ -378,6 +387,7 @@ function AdminPage() {
   const [customerForm, setCustomerForm] = useState<CustomerForm | null>(null);
   const [memberForm, setMemberForm] = useState<MemberForm | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
+  const [customerStatus, setCustomerStatus] = useState<CustomerStatusFilter>(defaultCustomerStatusFilter);
   const [memberView, setMemberView] = useState<
     "all" | "clients" | "members" | "admins" | "sellers" | "telesales"
   >("all");
@@ -563,7 +573,40 @@ function AdminPage() {
     queryFn: () => listCustomers(),
     enabled: activeSection === "membros",
   });
-  const teleOnlyCustomers = (unifiedCustomers.data ?? []).filter((c) => c.source === "televendas");
+  const visibleUnifiedCustomers = filterCustomersByStatus(unifiedCustomers.data ?? [], customerStatus);
+  const teleOnlyCustomers = visibleUnifiedCustomers.filter((c) => c.source === "televendas");
+
+  const customerStatusMutation = useMutation({
+    mutationFn: (input: { customerId?: string | undefined; userId?: string | undefined; active: boolean; name: string }) =>
+      setCustomerActive({
+        data: { customerId: input.customerId, userId: input.userId, active: input.active },
+      } as never),
+    onSuccess: (_result, input) => {
+      toast.success(input.active ? "Cliente reativado" : "Cliente inativado", {
+        description: input.active
+          ? `${input.name} voltou a aparecer entre os clientes ativos.`
+          : `${input.name} ficou disponível no filtro de clientes inativos.`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ["admin-customers"] });
+      void queryClient.invalidateQueries({ queryKey: ["telesales-customers"] });
+    },
+    onError: (error: Error) => toast.error("Erro ao alterar a situação do cliente", { description: error.message }),
+  });
+
+  const toggleCustomerStatus = (customer: UnifiedCustomer) => {
+    if (
+      customer.active &&
+      !window.confirm(`Inativar ${customer.name}? O cadastro e o histórico serão preservados.`)
+    ) {
+      return;
+    }
+    customerStatusMutation.mutate({
+      customerId: customer.customerId ?? undefined,
+      userId: customer.userId ?? undefined,
+      active: !customer.active,
+      name: customer.name,
+    });
+  };
 
   const banner = useMutation({
     mutationFn: (input: { key: string; url: string | null }) =>
@@ -1519,7 +1562,11 @@ function AdminPage() {
         <TabsContent value="membros" className="mt-6 space-y-3">
           <div className="flex flex-wrap justify-end gap-2"><Button variant="cta" onClick={() => setCustomerForm({ ...emptyCustomer })}><Plus className="size-4" />Novo cliente</Button><Button variant="outline" onClick={() => selectSection('consignacao')}><Boxes className="size-4" />Habilitar clientes para consignação</Button></div>
           {(() => {
-            const profiles = data?.profiles ?? [];
+            const profiles = (data?.profiles ?? []).filter((profile) => {
+              const customer = (unifiedCustomers.data ?? []).find((c) => c.userId === profile.id);
+              const active = customer?.active ?? true;
+              return customerStatus === "all" || active === (customerStatus === "active");
+            });
             const activeIds = new Set(
               (data?.memberships ?? []).filter((x) => x.active).map((x) => x.user_id),
             );
@@ -1571,6 +1618,19 @@ function AdminPage() {
                       {v.label} ({v.n})
                     </Button>
                   ))}
+                  <div className="w-full sm:w-52">
+                    <Label htmlFor="customer-status-filter">Situação</Label>
+                    <Select value={customerStatus} onValueChange={(value) => setCustomerStatus(value as CustomerStatusFilter)}>
+                      <SelectTrigger id="customer-status-filter" aria-label="Filtrar clientes por situação" className="mt-1">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">Somente ativos</SelectItem>
+                        <SelectItem value="inactive">Somente inativos</SelectItem>
+                        <SelectItem value="all">Ativos e inativos</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div className="relative ml-auto w-full sm:w-72">
                     <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
@@ -1590,6 +1650,9 @@ function AdminPage() {
                 (x) => x.user_id === profile.id && x.active,
               );
               const isAdm = (data?.adminIds ?? []).includes(profile.id);
+              const customer = (unifiedCustomers.data ?? []).find((c) => c.userId === profile.id);
+              const customerIsActive = customer?.active ?? true;
+              if (customerStatus !== "all" && customerIsActive !== (customerStatus === "active")) return false;
               if (memberView === "telesales") return false;
               if (memberView === "clients" && isMember) return false;
               if (memberView === "members" && !isMember) return false;
@@ -1637,6 +1700,7 @@ function AdminPage() {
                   <Badge variant={fiscalCustomer?.requires_invoice ? "default" : "outline"}>
                     {fiscalCustomer?.requires_invoice ? "Precisa de nota fiscal" : "Não precisa de nota fiscal"}
                   </Badge>
+                  {fiscalCustomer?.active === false && <Badge variant="destructive">Inativo</Badge>}
                   {isAdminUser && (
                     <Badge className="bg-tech text-primary-foreground">
                       <ShieldCheck className="mr-1 h-3 w-3" /> Administrador
@@ -1741,6 +1805,16 @@ function AdminPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      disabled={!fiscalCustomer || customerStatusMutation.isPending}
+                      onClick={() => fiscalCustomer && toggleCustomerStatus(fiscalCustomer)}
+                    >
+                      {fiscalCustomer?.active === false ? <UserCheck className="mr-2 size-4" /> : <UserX className="mr-2 size-4" />}
+                      {fiscalCustomer?.active === false ? "Reativar cliente" : "Inativar cliente"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() =>
                         setMemberForm({
                           userId: profile.id,
@@ -1798,8 +1872,19 @@ function AdminPage() {
                     <Badge variant={c.requires_invoice ? "default" : "outline"}>
                       {c.requires_invoice ? "Precisa de nota fiscal" : "Não precisa de nota fiscal"}
                     </Badge>
+                    {!c.active && <Badge variant="destructive">Inativo</Badge>}
                     <Button variant="outline" size="sm" onClick={() => setCustomerForm(customerToForm(c))}>
                       <Pencil className="mr-2 size-4" /> Editar cadastro
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={customerStatusMutation.isPending}
+                      onClick={() => toggleCustomerStatus(c)}
+                    >
+                      {c.active ? <UserX className="mr-2 size-4" /> : <UserCheck className="mr-2 size-4" />}
+                      {c.active ? "Inativar cliente" : "Reativar cliente"}
                     </Button>
                     <p className="max-w-xs text-xs text-muted-foreground">
                       Sem conta no site. Para virar membro, precisa criar a conta
@@ -1816,6 +1901,11 @@ function AdminPage() {
                   </div>
                 </div>
               ))}
+          {!unifiedCustomers.isLoading && customerStatus === "inactive" && visibleUnifiedCustomers.length === 0 && (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              Nenhum cliente inativo encontrado.
+            </p>
+          )}
           {unifiedCustomers.isLoading && (
             <p className="text-sm text-muted-foreground">Carregando clientes do televendas…</p>
           )}

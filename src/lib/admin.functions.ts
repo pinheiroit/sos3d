@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertFiscalCustomer } from "./customer-fiscal";
 import { nfeSalePriceSchema } from "./nfe-pricing";
+import { assertCustomerCanReceiveSale } from "./customer-status";
 import type { Database } from "@/integrations/supabase/types";
 
 const specSchema = z.object({ label: z.string().max(120), value: z.string().max(400) });
@@ -835,6 +836,7 @@ const customerSchema = z.object({
 /** Cliente unificado: ficha de televendas e/ou conta criada no site. */
 export type UnifiedCustomer = {
   requires_invoice: boolean;
+  active: boolean;
   key: string;
   customerId: string | null;
   userId: string | null;
@@ -914,6 +916,7 @@ export const listCustomers = createServerFn({ method: "GET" })
         source: "site",
         isMember: members.has(p.id),
         requires_invoice: row?.requires_invoice ?? false,
+        active: row?.active ?? true,
         name: pick(row?.name, p.full_name, order?.customer_name, p.email?.split("@")[0]) || "Cliente",
         email: pick(p.email, row?.email),
         phone: pick(row?.phone, order?.customer_phone, p.phone),
@@ -937,6 +940,7 @@ export const listCustomers = createServerFn({ method: "GET" })
         source: "televendas",
         isMember: false,
         requires_invoice: c.requires_invoice,
+        active: c.active,
         name: c.name,
         email: c.email,
         phone: c.phone,
@@ -1018,6 +1022,72 @@ export const saveCustomer = createServerFn({ method: "POST" })
     return { id };
   });
 
+export const setCustomerActive = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        customerId: z.string().uuid().optional(),
+        userId: z.string().uuid().optional(),
+        active: z.boolean(),
+      })
+      .refine((value) => value.customerId || value.userId, {
+        message: "Informe o cliente que será atualizado.",
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { assertAdmin, adminClient } = await import("@/lib/admin-guard.server");
+    await assertAdmin(context.supabase, context.userId);
+    const db = await adminClient();
+    let customerId = data.customerId;
+
+    if (!customerId && data.userId) {
+      const { data: profile, error: profileError } = await db
+        .from("profiles")
+        .select("id, email, full_name, phone")
+        .eq("id", data.userId)
+        .maybeSingle();
+      if (profileError) throw new Error(profileError.message);
+      if (!profile) throw new Error("Conta do site não encontrada.");
+
+      const { data: existing, error: existingError } = await db
+        .from("customers")
+        .select("id")
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (existingError) throw new Error(existingError.message);
+      customerId = existing?.id;
+
+      if (!customerId) {
+        const { data: created, error: createError } = await db
+          .from("customers")
+          .insert({
+            user_id: data.userId,
+            name: profile.full_name?.trim() || profile.email || "Cliente",
+            email: profile.email ?? "",
+            phone: profile.phone ?? "",
+            active: data.active,
+          })
+          .select("id")
+          .single();
+        if (createError) throw new Error(createError.message);
+        return { id: created.id, active: data.active };
+      }
+    }
+
+    if (!customerId) throw new Error("Cliente não encontrado.");
+    const { data: updated, error } = await db
+      .from("customers")
+      .update({ active: data.active, updated_at: new Date().toISOString() })
+      .eq("id", customerId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!updated) throw new Error("Cliente não encontrado.");
+    return { id: updated.id, active: data.active };
+  });
+
 export const deleteCustomer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
@@ -1061,6 +1131,7 @@ export const createSalesOrder = createServerFn({ method: "POST" })
       ? await db.from("customers").select("*").eq("id", data.customerId).single().then(r => { if (r.error) throw new Error("Cliente não encontrado."); return r.data; })
       : await currentFiscalCustomer(db, data.userId ?? null, data.customer.email, data.customer.document);
     if (stored) {
+      assertCustomerCanReceiveSale(stored);
       assertFiscalCustomer(stored);
       data.customer = { ...data.customer, requires_invoice: stored.requires_invoice ?? false, name: stored.name, email: stored.email, phone: stored.phone, document: stored.document,
         zip: stored.zip ?? "", street: stored.street ?? "", neighborhood: stored.neighborhood ?? "", number: stored.number ?? "",
