@@ -33,7 +33,7 @@ async function access(context: { supabase: Parameters<typeof import('./admin-gua
 
 export const consignmentBoard = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { db, roles } = await access(context)
-  const [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products, settings] = await Promise.all([
+  const [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products] = await Promise.all([
     db.from('consignment_partners').select('*').order('created_at', { ascending: false }),
     db.from('consignment_shipments').select('*').order('created_at', { ascending: false }),
     db.from('consignment_items').select('*'), db.from('consignment_sales').select('*').order('created_at', { ascending: false }),
@@ -43,15 +43,12 @@ export const consignmentBoard = createServerFn({ method: 'GET' }).middleware([re
     db.from('consignment_inventories').select('*').order('created_at', { ascending: false }),
     db.from('consignment_events').select('*').order('created_at', { ascending: false }).limit(500),
     db.from('products').select('id,slug,name,brand,brand_id,category,stock,price,active').eq('active', true).order('name'),
-    db.from('site_settings').select('value').eq('key', 'pricing').maybeSingle(),
   ])
-  for (const result of [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products, settings]) if (result.error) throw new Error(result.error.message)
-  const { normalizeRules } = await import('./pricing')
+  for (const result of [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products]) if (result.error) throw new Error(result.error.message)
   return {
     partners: partners.data ?? [], shipments: shipments.data ?? [], items: items.data ?? [], sales: sales.data ?? [],
     settlements: settlements.data ?? [], payments: payments.data ?? [], returns: returns.data ?? [], inventories: inventories.data ?? [], events: events.data ?? [],
     products: (products.data ?? []).map(product => ({ id: product.id, slug: product.slug, name: product.name, brand: product.brand, brandId: product.brand_id, category: product.category, stock: product.stock, price: Number(product.price), active: product.active })),
-    pricingRules: normalizeRules(settings.data?.value ?? null),
     isAdmin: roles.isAdmin,
   }
 })
@@ -105,16 +102,11 @@ export const manageConsignment = createServerFn({ method: 'POST' }).middleware([
     return result
   }
   if (data.action === 'shipment') {
-    const [productRows, settings] = await Promise.all([
-      db.from('products').select('id,slug,name,brand,brand_id,category,stock,price,active').in('id', data.items.map(item => item.productId)).eq('active', true),
-      db.from('site_settings').select('value').eq('key', 'pricing').maybeSingle(),
-    ])
+    const productRows = await db.from('products').select('id,slug,name,brand,brand_id,category,stock,price,active').in('id', data.items.map(item => item.productId)).eq('active', true)
     if (productRows.error) throw new Error(productRows.error.message)
-    if (settings.error) throw new Error(settings.error.message)
-    const { normalizeRules } = await import('./pricing')
     const { priceConsignmentShipmentItems } = await import('./consignment-pricing')
     const products = (productRows.data ?? []).map(product => ({ id: product.id, slug: product.slug, name: product.name, brand: product.brand, brandId: product.brand_id, category: product.category, stock: product.stock, price: Number(product.price) }))
-    const payload = { ...data, items: priceConsignmentShipmentItems(data.items, products, normalizeRules(settings.data?.value ?? null)) }
+    const payload = { ...data, items: priceConsignmentShipmentItems(data.items, products) }
     const { data: result, error } = await db.rpc('manage_consignment', { _action: data.action, _data: payload, _actor: context.userId })
     if (error) throw new Error(error.message)
     return result

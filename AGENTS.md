@@ -25,7 +25,7 @@
 - O.S. mutation handlers send one fixed-recipient notification through service-notifications.server.ts after saving; managed email handles delivery and send failures must not undo the service record.
 - Consignment uses existing customer/profile links, server-only operational tables and service-role-only manage_consignment RPC after authenticated role checks; stock, settlements and payments are atomic and audit events append-only to prevent overselling and duplicate billing.
 - Consignment dialogs disable controls while pending, subtract pending return reservations and clear lines when the partner changes.
-- Consignment prices are resolved server-side from catalog promotions or original order items; clients never submit prices.
+- Consignment prices are resolved server-side from normal product prices or original order items; promotions never apply to new shipments, and clients never submit prices.
 - Conta Azul OAuth uses a POST server route with bearer-session and admin checks, a single server-only token row, and no token responses or raw OAuth error logs; this protects the workspace-owned financial account.
 - OAuth token requests use a serialized form body and manual redirects; this stays Worker-compatible and never forwards credentials to a redirect target, while transport logs contain only allowlisted error categories.
 - Conta Azul authorization starts through an admin-only server function that stores a hashed, short-lived state in a server-only table bound to that administrator; the callback deletes it (single use) before exchanging the code — prevents login CSRF without depending on browser cookies across domains.
