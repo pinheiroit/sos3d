@@ -118,6 +118,7 @@ export const savePartnerBrand = createServerFn({ method: "POST" })
     const { error } = data.id
       ? await db.from("partner_brands").update(payload).eq("id", data.id)
       : await db.from("partner_brands").insert(payload);
+    if (error?.code === "23505") throw new Error("Já existe uma marca com esse nome.");
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -129,6 +130,16 @@ export const deletePartnerBrand = createServerFn({ method: "POST" })
     const { assertAdmin, adminClient } = await import("@/lib/admin-guard.server");
     await assertAdmin(context.supabase, context.userId);
     const db = await adminClient();
+    const linked = await db
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("brand_id", data.id);
+    if (linked.error) throw new Error(linked.error.message);
+    if ((linked.count ?? 0) > 0) {
+      throw new Error(
+        `Esta marca está em ${linked.count} produto(s). Troque a marca desses produtos antes de excluir.`,
+      );
+    }
     const { error } = await db.from("partner_brands").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };

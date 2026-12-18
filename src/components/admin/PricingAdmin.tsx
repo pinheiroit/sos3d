@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/pricing";
 import { savePricingRules } from "@/lib/pricing.functions";
 import { useCategories } from "@/lib/categories";
+import { adminListBrands } from "@/lib/site-content.functions";
 
 const scopeLabels: Record<PromoRule["scope"], string> = {
   all: "Todos os produtos",
@@ -27,6 +28,14 @@ export function PricingAdmin() {
   const queryClient = useQueryClient();
   const rules = useQuery(pricingQueryOptions);
   const { categories } = useCategories();
+  const brandsQuery = useQuery({
+    queryKey: ["admin-brands"],
+    queryFn: () => adminListBrands(),
+    retry: false,
+  });
+  const brands = ((brandsQuery.data ?? []) as { id: string; name: string }[])
+    .map((b) => ({ id: b.id, name: b.name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const [state, setState] = useState<PricingRules>(defaultPricingRules);
 
   useEffect(() => {
@@ -53,6 +62,19 @@ export function PricingAdmin() {
       ...s,
       promos: s.promos.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     }));
+  }
+
+  function movePromo(index: number, delta: -1 | 1) {
+    setState((s) => {
+      const to = index + delta;
+      const promos = [...s.promos];
+      const current = promos[index];
+      const other = promos[to];
+      if (!current || !other) return s;
+      promos[index] = other;
+      promos[to] = current;
+      return { ...s, promos };
+    });
   }
 
   return (
@@ -126,7 +148,8 @@ export function PricingAdmin() {
           <div>
             <h3 className="text-sm font-semibold">Promoções por escopo</h3>
             <p className="text-xs text-muted-foreground">
-              Descontos aplicados sobre o preço do produto (vale o maior percentual válido).
+              As promoções não se somam: para cada produto vale só a primeira regra ativa da
+              lista que servir para ele. Use as setas para definir a ordem de prioridade.
             </p>
           </div>
           <Button
@@ -157,11 +180,39 @@ export function PricingAdmin() {
           {state.promos.length === 0 && (
             <p className="text-sm text-muted-foreground">Nenhuma promoção cadastrada.</p>
           )}
-          {state.promos.map((promo) => (
+          {state.promos.map((promo, index) => (
             <div
               key={promo.id}
-              className="grid gap-3 rounded-lg border border-border p-4 md:grid-cols-[1.4fr_1fr_1.2fr_0.7fr_auto_auto] md:items-end"
+              data-testid="promo-rule"
+              className="grid gap-3 rounded-lg border border-border p-4 md:grid-cols-[auto_1.4fr_1fr_1.2fr_0.7fr_auto_auto] md:items-end"
             >
+              <div className="flex items-center gap-1 md:flex-col md:pb-1">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Prioridade {index + 1}
+                </span>
+                <div className="flex gap-1">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Subir prioridade de ${promo.label}`}
+                    disabled={index === 0}
+                    onClick={() => movePromo(index, -1)}
+                  >
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Descer prioridade de ${promo.label}`}
+                    disabled={index === state.promos.length - 1}
+                    onClick={() => movePromo(index, 1)}
+                  >
+                    <ArrowDown />
+                  </Button>
+                </div>
+              </div>
               <div>
                 <Label className="text-xs">Nome</Label>
                 <Input
@@ -202,11 +253,25 @@ export function PricingAdmin() {
                       </option>
                     ))}
                   </select>
+                ) : promo.scope === "brand" ? (
+                  <select
+                    aria-label="Marca da promoção"
+                    className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    value={brands.some((b) => b.id === promo.target) ? promo.target : ""}
+                    onChange={(e) => updatePromo(promo.id, { target: e.target.value })}
+                  >
+                    <option value="">Selecione a marca…</option>
+                    {brands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
                 ) : (
                   <Input
                     className="mt-1"
                     disabled={promo.scope === "all"}
-                    placeholder={promo.scope === "brand" ? "Ex.: Creality" : "slug-do-produto"}
+                    placeholder="slug-do-produto"
                     value={promo.scope === "all" ? "" : promo.target}
                     onChange={(e) => updatePromo(promo.id, { target: e.target.value })}
                   />
@@ -243,7 +308,20 @@ export function PricingAdmin() {
         </div>
       </div>
 
-      <Button variant="cta" disabled={save.isPending} onClick={() => save.mutate(state)}>
+      <Button
+        variant="cta"
+        disabled={save.isPending}
+        onClick={() => {
+          const incomplete = state.promos.find(
+            (p) => p.active && p.scope !== "all" && !p.target.trim(),
+          );
+          if (incomplete) {
+            toast.error(`Escolha onde aplicar a promoção "${incomplete.label}"`);
+            return;
+          }
+          save.mutate(state);
+        }}
+      >
         {save.isPending ? "Salvando…" : "Salvar regras"}
       </Button>
     </div>

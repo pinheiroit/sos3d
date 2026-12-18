@@ -35,6 +35,8 @@ export function BrandsAdmin() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["admin-brands"] });
     void queryClient.invalidateQueries({ queryKey: ["site-content"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
+    void queryClient.invalidateQueries({ queryKey: ["products"] });
   };
 
   const save = useMutation({
@@ -74,7 +76,8 @@ export function BrandsAdmin() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        As marcas parceiras aparecem em uma faixa logo acima do rodapé, em todas as páginas.
+        Estas são as marcas usadas no cadastro de produtos e nas promoções por marca. As marcadas
+        como "Visível" também aparecem na faixa logo acima do rodapé, em todas as páginas.
       </p>
 
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4">

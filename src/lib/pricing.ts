@@ -134,26 +134,49 @@ export function maxQuote(
   return list.length ? list[list.length - 1]! : null;
 }
 
-/** Maior desconto promocional aplicável ao produto (%). */
-export function promoPercentFor(
-  product: { slug: string; category: string; brand: string },
-  rules: PricingRules,
-) {
-  const matches = rules.promos.filter((p) => {
-    if (!p.active || !(p.percent > 0)) return false;
-    const target = (p.target ?? "").trim().toLowerCase();
-    if (p.scope === "all") return true;
-    if (p.scope === "category") return product.category.toLowerCase() === target;
-    if (p.scope === "brand") return product.brand.toLowerCase() === target;
-    return product.slug.toLowerCase() === target;
-  });
-  if (!matches.length) return 0;
-  return Math.min(90, Math.max(...matches.map((m) => m.percent)));
+export type PromoProduct = {
+  slug: string;
+  category: string;
+  brand: string;
+  brandId?: string | null;
+};
+
+/** Chave de comparação de marcas: ignora maiúsculas, espaços e pontuação. */
+export function brandKey(value: string | null | undefined) {
+  return (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function promoMatches(p: PromoRule, product: PromoProduct) {
+  if (!p.active || !(p.percent > 0)) return false;
+  const target = (p.target ?? "").trim();
+  if (p.scope === "all") return true;
+  if (!target) return false;
+  if (p.scope === "category") return product.category.toLowerCase() === target.toLowerCase();
+  if (p.scope === "brand") {
+    // Alvo é o cadastro da marca; regras antigas guardavam o nome digitado.
+    if (product.brandId && product.brandId === target) return true;
+    return brandKey(product.brand) !== "" && brandKey(product.brand) === brandKey(target);
+  }
+  return product.slug.toLowerCase() === target.toLowerCase();
+}
+
+/**
+ * Promoção que vale para o produto: a primeira regra ativa na ordem de prioridade
+ * cadastrada. As promoções nunca se somam.
+ */
+export function promoFor(product: PromoProduct, rules: PricingRules): PromoRule | null {
+  return rules.promos.find((p) => promoMatches(p, product)) ?? null;
+}
+
+/** Desconto promocional aplicável ao produto (%), de uma única regra. */
+export function promoPercentFor(product: PromoProduct, rules: PricingRules) {
+  const promo = promoFor(product, rules);
+  return promo ? Math.min(90, promo.percent) : 0;
 }
 
 /** Preço final do produto após regras promocionais. */
 export function effectivePrice(
-  product: { slug: string; category: string; brand: string; price: number },
+  product: PromoProduct & { price: number },
   rules: PricingRules,
 ) {
   const pct = promoPercentFor(product, rules);

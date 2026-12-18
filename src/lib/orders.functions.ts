@@ -49,7 +49,7 @@ export const createOrder = createServerFn({ method: "POST" })
     const [{ data: rows, error }, settings] = await Promise.all([
       supabaseAdmin
         .from("products")
-        .select("id, slug, name, brand, category, price, stock, active, installments")
+        .select("id, slug, name, brand, brand_id, category, price, stock, active, installments")
         .in("slug", slugs),
       supabaseAdmin.from("site_settings").select("value").eq("key", "pricing").maybeSingle(),
     ]);
@@ -85,6 +85,7 @@ export const createOrder = createServerFn({ method: "POST" })
             {
               slug: product.slug,
               brand: product.brand,
+              brandId: product.brand_id,
               category: product.category,
               price: Number(product.price),
             },

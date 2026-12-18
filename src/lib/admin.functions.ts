@@ -17,6 +17,7 @@ const productSchema = z.object({
   slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/),
   name: z.string().trim().min(2).max(180),
   brand: z.string().trim().min(1).max(80),
+  brand_id: z.string().uuid().nullable().optional(),
   category: z
     .string()
     .trim()
@@ -168,10 +169,15 @@ export const saveProduct = createServerFn({ method: "POST" })
     const db = await adminClient();
 
     const v = data.values;
+    if (!v.brand_id) throw new Error("Selecione a marca do produto.");
+    const brandRow = await db.from("partner_brands").select("name").eq("id", v.brand_id).maybeSingle();
+    if (brandRow.error) throw new Error(brandRow.error.message);
+    if (!brandRow.data) throw new Error("Marca não encontrada no cadastro de marcas.");
     const payload = {
       slug: v.slug,
       name: v.name,
-      brand: v.brand,
+      brand: brandRow.data.name,
+      brand_id: v.brand_id,
       category: v.category,
       subcategory: v.subcategory ?? "",
       subtitle: v.subtitle,
@@ -457,7 +463,7 @@ export const updatePendingOrderItems = createServerFn({ method: "POST" })
       newSlugs.length
         ? db
             .from("products")
-            .select("id, slug, name, brand, category, price, active, installments")
+            .select("id, slug, name, brand, brand_id, category, price, active, installments")
             .in("slug", newSlugs)
         : Promise.resolve({ data: [], error: null }),
       db.from("site_settings").select("value").eq("key", "pricing").maybeSingle(),
@@ -483,7 +489,7 @@ export const updatePendingOrderItems = createServerFn({ method: "POST" })
       const product = (rows ?? []).find((r) => r.slug === item.slug);
       if (!product || !product.active) throw new Error(`Produto indisponível: ${item.slug}`);
       const base = effectivePrice(
-        { slug: product.slug, brand: product.brand, category: product.category, price: Number(product.price) },
+        { slug: product.slug, brand: product.brand, brandId: product.brand_id, category: product.category, price: Number(product.price) },
         rules,
       );
       const plans = Array.isArray(product.installments)
@@ -1074,7 +1080,7 @@ export const createSalesOrder = createServerFn({ method: "POST" })
     const [{ data: rows, error }, settings, sellerProfile] = await Promise.all([
       db
         .from("products")
-        .select("id, slug, name, brand, category, price, stock, active, installments")
+        .select("id, slug, name, brand, brand_id, category, price, stock, active, installments")
         .in("slug", slugs),
       db.from("site_settings").select("value").eq("key", "pricing").maybeSingle(),
       db.from("profiles").select("full_name, email").eq("id", context.userId).maybeSingle(),
@@ -1101,6 +1107,7 @@ export const createSalesOrder = createServerFn({ method: "POST" })
         {
           slug: product.slug,
           brand: product.brand,
+          brandId: product.brand_id,
           category: product.category,
           price: Number(product.price),
         },

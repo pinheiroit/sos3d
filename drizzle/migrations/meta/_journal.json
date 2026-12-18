@@ -183,6 +183,13 @@
       "when": 1797024338856,
       "tag": "0025_export_consignment_supply_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797554731678,
+      "tag": "0026_link_products_to_brands",
+      "breakpoints": true
     }
   ]
 }

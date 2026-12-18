@@ -1430,6 +1430,7 @@ export type Database = {
           backorder: boolean
           badge: string | null
           brand: string
+          brand_id: string | null
           category: string
           created_at: string
           description: string
@@ -1454,6 +1455,7 @@ export type Database = {
           backorder?: boolean
           badge?: string | null
           brand?: string
+          brand_id?: string | null
           category?: string
           created_at?: string
           description?: string
@@ -1477,6 +1479,7 @@ export type Database = {
           backorder?: boolean
           badge?: string | null
           brand?: string
+          brand_id?: string | null
           category?: string
           created_at?: string
           description?: string
@@ -1495,7 +1498,15 @@ export type Database = {
           updated_at?: string
           use_cases?: string[]
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "partner_brands"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -2141,6 +2152,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      brand_key: { Args: { _name: string }; Returns: string }
       export_order_to_consignment:
         | {
             Args: {

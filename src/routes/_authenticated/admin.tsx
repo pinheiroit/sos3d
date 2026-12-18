@@ -134,6 +134,7 @@ import {
   updateMemberProfile,
   updateOrderStatus,
 } from "@/lib/admin.functions";
+import { adminListBrands } from "@/lib/site-content.functions";
 
 type MemberForm = {
   userId: string;
@@ -287,6 +288,7 @@ type FormState = {
   slug: string;
   name: string;
   brand: string;
+  brandId: string;
   category: string;
   subcategory: string;
   subtitle: string;
@@ -309,6 +311,7 @@ const emptyForm: FormState = {
   slug: "",
   name: "",
   brand: "",
+  brandId: "",
   category: "impressoras",
   subcategory: "",
   subtitle: "",
@@ -537,6 +540,18 @@ function AdminPage() {
   });
 
   const siteImages = useQuery(siteImagesQueryOptions);
+  const brandsQuery = useQuery({
+    queryKey: ["admin-brands"],
+    queryFn: () => adminListBrands(),
+    retry: false,
+  });
+  const brandList = useMemo(
+    () =>
+      ((brandsQuery.data ?? []) as { id: string; name: string }[])
+        .map((b) => ({ id: b.id, name: b.name }))
+        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+    [brandsQuery.data],
+  );
   const printerModels = useQuery({
     queryKey: ["printer-models"],
     queryFn: () => listPrinterModels(),
@@ -711,6 +726,7 @@ function AdminPage() {
       slug: p.slug,
       name: p.name,
       brand: p.brand,
+      brandId: p.brand_id ?? "",
       category: p.category as FormState["category"],
       subcategory: p.subcategory ?? "",
       subtitle: p.subtitle ?? "",
@@ -739,12 +755,17 @@ function AdminPage() {
 
   function submitForm() {
     if (!form) return;
+    if (!form.brandId) {
+      toast.error("Selecione a marca do produto");
+      return;
+    }
     save.mutate({
       id: form.id,
       values: {
         slug: form.slug.trim() || buildAutoSlug(form.name, form.brand),
         name: form.name.trim(),
         brand: form.brand.trim(),
+        brand_id: form.brandId,
         category: form.category,
         subcategory: form.subcategory,
         subtitle: form.subtitle.trim(),
@@ -2090,19 +2111,34 @@ function AdminPage() {
               </div>
               <div>
                 <Label>Marca</Label>
-                <Input
-                  className="mt-1"
-                  maxLength={80}
-                  value={form.brand}
-                  onChange={(e) => {
-                    const brand = e.target.value;
+                <Select
+                  value={form.brandId}
+                  onValueChange={(brandId) => {
+                    const brand = brandList.find((b) => b.id === brandId)?.name ?? "";
                     setForm({
                       ...form,
+                      brandId,
                       brand,
                       ...(slugTouched ? {} : { slug: buildAutoSlug(form.name, brand) }),
                     });
                   }}
-                />
+                >
+                  <SelectTrigger className="mt-1" aria-label="Marca">
+                    <SelectValue placeholder="Selecione a marca" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {brandList.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {!form.brandId && form.brand
+                    ? `Marca antiga sem vínculo: "${form.brand}". Escolha uma marca do cadastro.`
+                    : "Marcas novas são criadas em Marcas parceiras."}
+                </p>
               </div>
               <div>
                 <Label>Categoria</Label>

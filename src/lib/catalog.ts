@@ -50,6 +50,7 @@ export type Product = {
   slug: string;
   name: string;
   brand: string;
+  brandId: string | null;
   category: Category;
   subcategory: string;
   subtitle: string;
@@ -96,6 +97,7 @@ export type ProductRow = {
   slug: string;
   name: string;
   brand: string;
+  brand_id?: string | null;
   category: string;
   subcategory?: string | null;
   subtitle: string;
@@ -131,6 +133,7 @@ export function mapProduct(row: ProductRow): Product {
     slug: row.slug,
     name: row.name,
     brand: row.brand,
+    brandId: row.brand_id ?? null,
     category: (row.category as Category) ?? "acessorios",
     subcategory: row.subcategory ?? "",
     subtitle: row.subtitle ?? "",
