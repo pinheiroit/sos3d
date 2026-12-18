@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -243,6 +244,18 @@ export function SalesFiltersBar({
           )}
           <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
         </Button>
+        <div className="flex min-h-9 items-center gap-2">
+          <Checkbox
+            id="sales-include-cancelled"
+            checked={filters.includeCancelled}
+            onCheckedChange={(checked) => onChange({
+              ...filters,
+              includeCancelled: checked === true,
+              status: checked !== true && filters.status === "cancelado" ? "all" : filters.status,
+            })}
+          />
+          <Label htmlFor="sales-include-cancelled">Incluir pedidos cancelados</Label>
+        </div>
         {!isDefault && (
           <Button variant="ghost" onClick={() => onChange(defaultSalesFilters)}>
             Limpar
@@ -282,7 +295,7 @@ export function SalesFiltersBar({
           <FilterSelect
             label="Status do pedido"
             value={filters.status}
-            onChange={(v) => set("status", v)}
+            onChange={(v) => onChange({ ...filters, status: v, includeCancelled: v === "cancelado" || filters.includeCancelled })}
             options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))}
           />
           <FilterSelect
@@ -663,7 +676,7 @@ export function SalesOverview({
             <Panel title="Cidades que mais compram">
               <BarList rows={m.byCity} />
             </Panel>
-            <Panel title="Status dos pedidos" subtitle="Inclui cancelados">
+            <Panel title="Status dos pedidos" subtitle={filters.includeCancelled ? "Inclui cancelados" : "Não inclui cancelados"}>
               <div className="space-y-2">
                 {m.byStatus.map((s) => (
                   <button

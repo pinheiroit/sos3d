@@ -69,6 +69,23 @@ const orders = [
 const now = new Date("2026-10-27T12:00:00");
 
 describe("vendas do painel", () => {
+  it("inicia com cancelados desmarcados e fora da lista compartilhada", () => {
+    expect(defaultSalesFilters.includeCancelled).toBe(false);
+    expect(filterOrders(orders, products, { ...defaultSalesFilters, period: "all" })).toEqual([
+      expect.objectContaining({ status: "concluido", customer_name: "Maria" }),
+      expect.objectContaining({ status: "concluido", customer_name: "João" }),
+    ]);
+  });
+
+  it("inclui cancelados somente quando a opção estiver marcada e continua respeitando o status", () => {
+    const filters = { ...defaultSalesFilters, period: "all" as const, includeCancelled: true };
+    expect(filterOrders(orders, products, filters)).toHaveLength(3);
+    expect(filterOrders(orders, products, { ...filters, status: "cancelado" })).toEqual([
+      expect.objectContaining({ status: "cancelado", total: 90 }),
+    ]);
+    expect(filterOrders(orders, products, { ...filters, includeCancelled: false, status: "cancelado" })).toEqual([]);
+  });
+
   it("filtra pelo separador sem confundir vendedor e responsável pela separação", () => {
     const input = [
       order({ id: "site", total: 100, picker_id: "erick", picker_name: "Erick" }),
@@ -120,7 +137,7 @@ describe("vendas do painel", () => {
   });
 
   it("faturamento não conta pedidos cancelados", () => {
-    const f = { ...defaultSalesFilters, period: "all" as const };
+    const f = { ...defaultSalesFilters, period: "all" as const, includeCancelled: true };
     const kpis = computeKpis(filterOrders(orders, products, f), false);
     expect(kpis.revenue).toBe(2400);
     expect(kpis.orders).toBe(2);
@@ -135,7 +152,7 @@ describe("vendas do painel", () => {
 
   it("filtro por período deixa de fora pedidos de fora do intervalo", () => {
     const f = { ...defaultSalesFilters, period: "custom" as const, from: "2026-10-01", to: "2026-10-31" };
-    expect(filterOrders(orders, products, f).length).toBe(2);
+    expect(filterOrders(orders, products, f).map((o) => o.customer_name)).toEqual(["Maria"]);
   });
 
   it("filtro por categoria soma só os itens da categoria", () => {

@@ -78,6 +78,7 @@ export type SalesFilters = {
   brand: string;
   status: string;
   payment: string;
+  includeCancelled: boolean;
   channel: "all" | "site" | "televendas";
   delivery: "all" | "coleta" | "envio";
   seller: string;
@@ -95,6 +96,7 @@ export const defaultSalesFilters: SalesFilters = {
   brand: "all",
   status: "all",
   payment: "all",
+  includeCancelled: false,
   channel: "all",
   delivery: "all",
   seller: "all",
@@ -279,6 +281,7 @@ function orderMatchesBase(o: SalesOrder, f: SalesFilters, range: DateRange): boo
   const t = new Date(o.created_at).getTime();
   if (range.start && t < range.start.getTime()) return false;
   if (range.end && t >= range.end.getTime()) return false;
+  if (!f.includeCancelled && o.status === "cancelado") return false;
   if (f.status !== "all" && o.status !== f.status) return false;
   if (f.payment !== "all" && o.payment_method !== f.payment) return false;
   if (f.channel !== "all" && orderChannel(o) !== f.channel) return false;
