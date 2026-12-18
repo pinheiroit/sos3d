@@ -23,6 +23,10 @@ export function PromoProductSelector({ products, selected, onChange }: {
 
   return (
     <section aria-label="Seleção de produtos da promoção" className="space-y-3 rounded-lg bg-muted/30 p-3">
+      <div>
+        <h4 className="text-sm font-semibold">Produtos participantes da promoção</h4>
+        <p className="mt-1 text-xs text-muted-foreground">Marque os produtos que receberão o desconto. Pesquise ou use os filtros para encontrar os itens desejados.</p>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Input aria-label="Pesquisar produtos da promoção" placeholder="Nome, marca ou código do produto" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label="Filtrar marca dos produtos" className={selectClass} value={brand} onChange={(e) => setBrand(e.target.value)}>

@@ -227,6 +227,7 @@ export function PricingAdmin({ products }: { products: PromotionSelectableProduc
               <div>
                 <Label className="text-xs">Aplicar em</Label>
                 <select
+                  aria-label="Aplicar promoção em"
                   className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={promo.scope}
                   onChange={(e) =>
@@ -316,6 +317,22 @@ export function PricingAdmin({ products }: { products: PromotionSelectableProduc
                     selected={promo.productSlugs ?? (promo.target ? [promo.target] : [])}
                     onChange={(productSlugs) => updatePromo(promo.id, { productSlugs, target: "" })}
                   />
+                </div>
+              )}
+              {promo.scope !== "product" && (
+                <div className="min-w-0 space-y-2 rounded-lg bg-secondary/40 p-3 md:col-span-7">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-10 max-w-full whitespace-normal text-left"
+                    onClick={() => updatePromo(promo.id, { scope: "product", target: "", productSlugs: [] })}
+                  >
+                    Escolher produtos participantes
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    Use esta opção para aplicar o desconto somente nos produtos que você marcar,
+                    em vez de todos os produtos deste escopo. Depois clique em Salvar regras.
+                  </p>
                 </div>
               )}
             </div>
