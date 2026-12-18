@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPricingRules, effectivePrice, promoFor, promoPercentFor, type PromoRule } from "./pricing";
+import { applyCatalogPromotion, defaultPricingRules, effectivePrice, productFeatureBadge, promoFor, promoPercentFor, type PromoRule } from "./pricing";
 
 const SUNLU = "95657411-48d0-46a3-bec8-4ceff0ddb905";
 const promo = (p: Partial<PromoRule> & Pick<PromoRule, "id" | "scope" | "percent">): PromoRule => ({
@@ -12,6 +12,18 @@ const rules = (promos: PromoRule[]) => ({ ...defaultPricingRules, promos });
 const filament = { slug: "pla-preto-sunlu", category: "filamentos", brand: "SUNLU", brandId: SUNLU, price: 100 };
 
 describe("promoções por marca e ordem de prioridade", () => {
+  it("identifica a promoção nos filamentos elegíveis e não nas impressoras", () => {
+    const r = rules([promo({ id: "natal", label: "Promoção de Natal", scope: "category", target: "filamentos", percent: 10 })]);
+    expect(applyCatalogPromotion(filament, r)).toMatchObject({ price: 90, oldPrice: 100, promotion: { label: "Promoção de Natal", percent: 10 } });
+    expect(applyCatalogPromotion({ ...filament, category: "impressoras" }, r).promotion).toBeUndefined();
+    expect(applyCatalogPromotion(filament, rules([])).promotion).toBeUndefined();
+  });
+
+  it("não usa texto antigo como selo de promoção e preserva as características", () => {
+    expect(productFeatureBadge("Promoção de Natal")).toBeUndefined();
+    expect(productFeatureBadge("FOSCO")).toBe("FOSCO");
+  });
+
   it("aplica a promoção somente aos produtos selecionados, sem acumular com a marca", () => {
     const selected = promo({ id: "produtos", scope: "product", productSlugs: [filament.slug, "pla-branco"], percent: 12 });
     const r = rules([selected, promo({ id: "marca", scope: "brand", target: SUNLU, percent: 20 })]);

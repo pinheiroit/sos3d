@@ -37,7 +37,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 
   if (error) throw new Error(error.message);
 
-  const { normalizeRules, promoPercentFor, round2 } = await import("@/lib/pricing");
+  const { normalizeRules, applyCatalogPromotion } = await import("@/lib/pricing");
   const rules = normalizeRules(settings.data?.value ?? null);
 
   const visible = (data ?? [])
@@ -52,14 +52,6 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
     // Sem estoque só aparece quando há venda por encomenda.
     .filter((p) => p.stock > 0 || p.backorder);
 
-  return visible.map((product) => {
-    const pct = promoPercentFor(product, rules);
-    if (pct <= 0) return product;
-    return {
-      ...product,
-      oldPrice: product.oldPrice ?? product.price,
-      price: round2(product.price * (1 - pct / 100)),
-    };
-  });
+  return visible.map((product) => applyCatalogPromotion(product, rules));
 });
 

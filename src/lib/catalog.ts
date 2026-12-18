@@ -60,6 +60,7 @@ export type Product = {
   imageKey: string;
   imageUrl?: string;
   badge?: string;
+  promotion?: { label: string; percent: number };
   stock: number;
   active: boolean;
   /** Pode ser vendido sem estoque (sob encomenda), considerando produto, categoria e subcategoria. */

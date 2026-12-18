@@ -178,6 +178,28 @@ export function promoPercentFor(product: PromoProduct, rules: PricingRules) {
   return promo ? Math.min(90, promo.percent) : 0;
 }
 
+/** O selo comercial acompanha a mesma regra que efetivamente reduziu o preço. */
+export function applyCatalogPromotion<T extends PromoProduct & { price: number; oldPrice?: number }>(
+  product: T,
+  rules: PricingRules,
+): T & { promotion?: { label: string; percent: number } } {
+  const promo = promoFor(product, rules);
+  if (!promo) return product;
+  const percent = Math.min(90, promo.percent);
+  return {
+    ...product,
+    oldPrice: product.oldPrice ?? product.price,
+    price: round2(product.price * (1 - percent / 100)),
+    promotion: { label: promo.label, percent },
+  };
+}
+
+/** Selos manuais descrevem características; promoções vêm das regras, não de texto antigo. */
+export function productFeatureBadge(badge: string | undefined) {
+  const normalized = (badge ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return normalized.includes("promocao") ? undefined : badge;
+}
+
 /** Preço final do produto após regras promocionais. */
 export function effectivePrice(
   product: PromoProduct & { price: number },

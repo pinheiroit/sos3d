@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProductCard } from "@/components/site/ProductCard";
 import { ShareButton } from "@/components/site/ShareButton";
 import { formatBRL, type Product } from "@/lib/catalog";
-import { quotesFor, usePricing } from "@/lib/pricing";
+import { productFeatureBadge, quotesFor, usePricing } from "@/lib/pricing";
 import { listProducts } from "@/lib/catalog.functions";
 import { useCart } from "@/lib/cart";
 
@@ -92,6 +92,7 @@ function ProductPage() {
   const rules = usePricing();
   const plans = quotesFor(product, rules);
   const best = plans.length ? plans[plans.length - 1]! : null;
+  const featureBadge = productFeatureBadge(product.badge);
 
 
   const related = all.filter((p) => p.slug !== product.slug && p.category === product.category).slice(0, 3);
@@ -129,7 +130,8 @@ function ProductPage() {
           <p className="mt-3 text-lg text-muted-foreground">{product.subtitle}</p>
 
           <div className="mt-5 flex flex-wrap gap-2">
-            {product.badge && <Badge className="bg-accent text-accent-foreground">{product.badge}</Badge>}
+            {product.promotion && <Badge className="bg-brand text-brand-foreground">Em promoção · {product.promotion.percent}% OFF</Badge>}
+            {featureBadge && <Badge className="bg-accent text-accent-foreground">{featureBadge}</Badge>}
             <Badge variant="secondary">
               {product.stock > 0
                 ? `${product.stock} em estoque`
@@ -145,6 +147,7 @@ function ProductPage() {
           </div>
 
           <div className="mt-8 rounded-xl border border-border bg-card p-6">
+            {product.promotion && <p className="mb-2 text-sm font-semibold">{product.promotion.label} · {product.promotion.percent}% de desconto</p>}
             {product.oldPrice && (
               <p className="text-sm text-muted-foreground line-through">{formatBRL(product.oldPrice)}</p>
             )}

@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatBRL, type Product } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { ShareButton } from "@/components/site/ShareButton";
-import { maxQuote, usePricing } from "@/lib/pricing";
+import { maxQuote, productFeatureBadge, usePricing } from "@/lib/pricing";
 
 export function ProductCard({ product }: { product: Product }) {
   const { add } = useCart();
@@ -15,6 +15,7 @@ export function ProductCard({ product }: { product: Product }) {
   const plan = maxQuote(product, rules);
   const installment = plan ? plan.installment : product.price / rules.defaultInstallments;
   const months = plan ? plan.months : rules.defaultInstallments;
+  const featureBadge = productFeatureBadge(product.badge);
 
   return (
     <article className="card-lift group relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card sm:rounded-xl">
@@ -31,9 +32,14 @@ export function ProductCard({ product }: { product: Product }) {
           height={900}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
         />
-        <div className="absolute left-2 top-2 flex flex-col items-start gap-1.5 sm:left-3 sm:top-3">
-          {product.badge && (
-            <Badge className="bg-brand text-brand-foreground">{product.badge}</Badge>
+        <div className="absolute left-2 right-11 top-2 flex flex-col items-start gap-1.5 sm:left-3 sm:right-12 sm:top-3">
+          {product.promotion && (
+            <Badge className="max-w-full whitespace-normal bg-brand text-brand-foreground text-[10px] sm:text-xs">
+              Em promoção · {product.promotion.percent}% OFF
+            </Badge>
+          )}
+          {featureBadge && (
+            <Badge className="bg-brand text-brand-foreground">{featureBadge}</Badge>
           )}
         </div>
         {product.stock === 0 && (
@@ -64,6 +70,9 @@ export function ProductCard({ product }: { product: Product }) {
         </h3>
 
         <div className="mt-auto min-w-0 pt-2.5 sm:pt-4">
+          {product.promotion && (
+            <p className="mb-1 text-[10px] font-semibold text-brand sm:text-xs">{product.promotion.label}</p>
+          )}
           {product.oldPrice && (
             <p className="text-xs text-muted-foreground line-through">
               {formatBRL(product.oldPrice)}
