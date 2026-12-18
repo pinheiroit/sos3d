@@ -86,6 +86,17 @@ export const consignmentOrderPartners = createServerFn({ method: 'GET' }).middle
   })
 })
 
+export const consignmentOrderPrices = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ orderId: id }).parse(input)).handler(async ({ context, data }) => {
+  const { db } = await access(context)
+  const items = await db.from('order_items').select('product_id,product_name,qty,unit_price').eq('order_id', data.orderId)
+  if (items.error) throw new Error('Não foi possível consultar os itens do pedido.')
+  const productIds = (items.data ?? []).map(item => item.product_id).filter((value): value is string => Boolean(value))
+  const products = productIds.length ? await db.from('products').select('id,price').in('id', productIds) : { data: [], error: null }
+  if (products.error) throw new Error('Não foi possível consultar os preços normais dos produtos.')
+  const { orderExportLines } = await import('./consignment-order-export')
+  return orderExportLines(items.data ?? [], products.data ?? [])
+})
+
 export const manageConsignment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => schema.parse(input)).handler(async ({ context, data }) => {
   const { db } = await access(context)
   if (data.action === 'export_order') {

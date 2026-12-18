@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { Boxes } from 'lucide-react'
@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { formatBRL } from '@/lib/catalog'
-import { consignmentOrderPartners, manageConsignment } from '@/lib/consignment.functions'
-import { missingOrderExportPrices, orderExportLines, orderExportTotal, type ConsignmentOrderItem } from '@/lib/consignment-order-export'
+import { consignmentOrderPartners, consignmentOrderPrices, manageConsignment } from '@/lib/consignment.functions'
+import { missingOrderExportPrices, orderExportTotal, type ConsignmentOrderItem } from '@/lib/consignment-order-export'
 
 export type ExportableOrder = {
   id: string
@@ -33,9 +33,11 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
   const [partnerId, setPartnerId] = useState('')
   const [notes, setNotes] = useState('')
   const partnersFn = useServerFn(consignmentOrderPartners)
+  const pricesFn = useServerFn(consignmentOrderPrices)
   const manageFn = useServerFn(manageConsignment)
   const queryClient = useQueryClient()
   const partners = useQuery({ queryKey: ['consignment-order-partners'], queryFn: partnersFn, enabled: Boolean(order) })
+  const prices = useQuery({ queryKey: ['consignment-order-prices', order?.id], queryFn: () => pricesFn({ data: { orderId: order!.id } }), enabled: Boolean(order), staleTime: 0 })
 
   useEffect(() => {
     if (!order) {
@@ -52,14 +54,14 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
   }, [order, partners.data])
 
   const partner = partners.data?.find(item => item.id === partnerId)
-  const lines = useMemo(() => orderExportLines(order?.order_items ?? []), [order])
+  const lines = prices.data ?? []
   const invalidItems = missingOrderExportPrices(lines)
   const total = orderExportTotal(lines)
 
   const mutation = useMutation({
     mutationFn: async () => {
       if (!order || !partnerId) throw new Error('Selecione o cliente habilitado para consignação.')
-      if (invalidItems.length) throw new Error('Revise os itens do pedido: todos precisam ter produto, quantidade e preço original válidos.')
+      if (!prices.isSuccess || !lines.length || invalidItems.length) throw new Error('Revise os itens: todos precisam ter produto, quantidade e preço normal válidos.')
       return await manageFn({ data: { action: 'export_order', orderId: order.id, partnerId, notes } })
     },
     onSuccess: result => {
@@ -83,7 +85,7 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
       </DialogHeader>
       <div className="min-h-0 space-y-5 overflow-y-auto p-5">
         <div className="border-l-2 border-primary pl-3 text-sm text-muted-foreground">
-          O pedido original será mantido e vinculado à remessa. Os preços unitários da venda serão preservados automaticamente, sem nova baixa de estoque.
+          O pedido original será mantido e vinculado à remessa, sem nova baixa de estoque. Na consignação, todos os descontos da venda serão desconsiderados: promoção, desconto de pagamento e desconto do operador. Será usado o preço normal atual do cadastro do produto.
         </div>
         <div className="space-y-2">
           <Label htmlFor="consignment-order-partner">Cliente habilitado para consignação</Label>
@@ -100,18 +102,20 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
         </div>
         {partner && <div className="space-y-3">
           <h3 className="font-semibold">Conferência da venda</h3>
+          {prices.isPending && <p role="status">Consultando preços normais dos produtos…</p>}
+          {prices.isError && <p role="alert">Não foi possível consultar os preços normais. Feche e abra novamente para tentar.</p>}
           {lines.map((line, index) => <div key={`${line.productId}-${index}`} className="grid gap-2 border-b border-border pb-3 text-sm sm:grid-cols-[1fr_auto]">
             <div className="min-w-0">
               <p className="break-words font-medium">{line.qty} × {line.name}</p>
-              <p className="text-muted-foreground">Preço da venda: {formatBRL(line.retailUnit)} / un.</p>
+              <p className="text-muted-foreground">Preço normal, sem descontos: {formatBRL(line.retailUnit)} / un.</p>
               {!line.productId && <p className="text-destructive">Item sem vínculo com o catálogo.</p>}
             </div>
             <p className="sm:text-right">Total: <strong>{formatBRL(line.total)}</strong></p>
           </div>)}
-          {invalidItems.length > 0 && <p role="alert" className="text-sm text-destructive">Há itens sem vínculo com o catálogo, quantidade ou preço original válido. Revise o pedido antes de exportar.</p>}
+          {invalidItems.length > 0 && <p role="alert" className="text-sm text-destructive">Há itens sem vínculo com o catálogo, quantidade ou preço normal válido. Revise o cadastro dos produtos antes de exportar.</p>}
           <div className="flex flex-wrap justify-between gap-2 text-sm">
             <span>Total original do pedido: {formatBRL(Number(order?.total ?? 0))}</span>
-            <strong>Total a receber pela venda: {formatBRL(total)}</strong>
+            <strong>Total da consignação sem descontos: {formatBRL(total)}</strong>
           </div>
         </div>}
         <div className="space-y-2">
@@ -121,7 +125,7 @@ export function ExportOrderConsignmentDialog({ order, onClose, onChanged, onOpen
       </div>
       <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border p-4">
         <Button variant="outline" disabled={mutation.isPending} onClick={onClose}>Cancelar</Button>
-        <Button variant="tech" disabled={!partnerId || invalidItems.length > 0 || !lines.length || mutation.isPending} onClick={() => mutation.mutate()}>
+        <Button variant="tech" disabled={!partnerId || !prices.isSuccess || prices.isFetching || invalidItems.length > 0 || !lines.length || mutation.isPending} onClick={() => mutation.mutate()}>
           {mutation.isPending ? 'Exportando…' : 'Exportar para fechamento'}
         </Button>
       </div>

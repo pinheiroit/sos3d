@@ -20,16 +20,17 @@ export function orderExportBlockReason(order: ConsignmentOrderSource) {
   return null
 }
 
-/** A exportação preserva o preço realmente vendido, sem negociação ou digitação por produto. */
-export function orderExportLines(items: ConsignmentOrderItem[]) {
+/** A consignação usa o preço normal atual do catálogo, nunca descontos do pedido. */
+export function orderExportLines(items: ConsignmentOrderItem[], products: { id: string; price: number | string }[]) {
+  const prices = new Map(products.map(product => [product.id, Number(product.price)]))
   return items.map(item => {
-    const salePrice = Number(item.unit_price)
+    const salePrice = item.product_id ? prices.get(item.product_id) ?? NaN : NaN
     const supply = Number.isFinite(salePrice) && salePrice > 0 && salePrice <= 100000000 && Math.abs(salePrice * 100 - Math.round(salePrice * 100)) < 0.000001 ? salePrice : null
     return {
       productId: item.product_id,
       name: item.product_name,
       qty: item.qty,
-      retailUnit: salePrice,
+      retailUnit: Number.isFinite(salePrice) ? salePrice : 0,
       supply,
       total: supply === null ? 0 : lineTotal(item.qty, supply),
     }
