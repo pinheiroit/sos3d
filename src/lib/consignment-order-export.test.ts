@@ -14,37 +14,32 @@ describe('Exportação de pedido comum para consignação', () => {
       .toBe('Pedidos cancelados não podem ser exportados.')
   })
 
-  it('cobra duas unidades a R$65 de fornecimento, sem usar o varejo de R$120', () => {
-    const lines = orderExportLines(items, { 'produto-1': { supply: 65, suggested: 110 } })
-    expect(lines[0]?.supply).toBe(65)
-    expect(orderExportTotal(lines)).toBe(130)
-  })
-
-  it('exige produto vinculado e preço negociado para cada item', () => {
-    const lines = orderExportLines([
-      ...items,
-      { product_id: null, product_name: 'Item antigo', qty: 1, unit_price: 50 },
-    ], {})
-    expect(missingOrderExportPrices(lines).map(line => line.name)).toEqual(['PLA Preto', 'Item antigo'])
-  })
-
-  it('permite fornecer qualquer produto vinculado sem cadastro prévio de preço', () => {
-    const lines = orderExportLines(items, {}, { 'produto-1': '65' })
+  it('cobra duas unidades pelo preço real da venda, sem pedir fornecimento', () => {
+    const lines = orderExportLines(items)
+    expect(lines[0]?.supply).toBe(120)
     expect(missingOrderExportPrices(lines)).toHaveLength(0)
-    expect(orderExportTotal(lines)).toBe(130)
+    expect(orderExportTotal(lines)).toBe(240)
   })
 
-  it('usa o preço informado em vez do fornecimento anterior ou varejo', () => {
-    expect(orderExportLines(items, { 'produto-1': { supply: 80, suggested: 120 } }, { 'produto-1': '65,50' })[0]?.supply).toBe(65.5)
+  it('preserva inclusive o preço promocional registrado no pedido original', () => {
+    const lines = orderExportLines([{ ...items[0]!, unit_price: 108 }])
+    expect(lines[0]?.retailUnit).toBe(108)
+    expect(lines[0]?.supply).toBe(108)
+    expect(orderExportTotal(lines)).toBe(216)
   })
 
-  it('não presume preço de varejo quando não há fornecimento informado', () => {
-    expect(orderExportLines(items, {})[0]?.supply).toBeNull()
+  it('exige apenas produto vinculado, quantidade e preço original válidos', () => {
+    const lines = orderExportLines([
+      { product_id: null, product_name: 'Item antigo', qty: 1, unit_price: 50 },
+      { product_id: 'produto-2', product_name: 'Item inválido', qty: 0, unit_price: 50 },
+      { product_id: 'produto-3', product_name: 'Item sem preço', qty: 1, unit_price: 0 },
+    ])
+    expect(missingOrderExportPrices(lines).map(line => line.name)).toEqual(['Item antigo', 'Item inválido', 'Item sem preço'])
   })
 
-  it('recusa fornecimento vazio, inválido ou não positivo', () => {
+  it('recusa preço original vazio, inválido ou não positivo', () => {
     for (const value of ['', '0', '-1', 'NaN', 'Infinity', '65.123']) {
-      expect(missingOrderExportPrices(orderExportLines(items, {}, { 'produto-1': value }))).toHaveLength(1)
+      expect(missingOrderExportPrices(orderExportLines([{ ...items[0]!, unit_price: value }]))).toHaveLength(1)
     }
   })
 })

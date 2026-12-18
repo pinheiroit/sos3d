@@ -9,8 +9,8 @@ const money = z.number().nonnegative().max(100000000).multipleOf(0.01)
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const note = z.string().trim().max(4000)
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('partner'), key: z.string().regex(/^(user|customer):[a-f0-9-]{36}$/), userId: id.nullable(), customerId: id.nullable(), enabled: z.boolean(), blocked: z.boolean(), limitValue: money, limitQty: z.number().int().min(0).max(1000000), paymentDays: z.number().int().min(0).max(365), closingPeriod: z.enum(['semanal','quinzenal','mensal','esgotamento']), terms: z.record(z.string(), z.string().max(4000)), prices: z.record(z.string(), z.object({ supply: money, suggested: money })) }),
-  z.object({ action: z.literal('shipment'), partnerId: id, notes: note, items: z.array(z.object({ productId: id, qty, price: money.positive(), suggestedPrice: money, lot: z.string().max(100), serial: z.string().max(100) })).min(1).max(200) }),
+  z.object({ action: z.literal('partner'), key: z.string().regex(/^(user|customer):[a-f0-9-]{36}$/), userId: id.nullable(), customerId: id.nullable(), enabled: z.boolean(), blocked: z.boolean(), limitValue: money, limitQty: z.number().int().min(0).max(1000000), paymentDays: z.number().int().min(0).max(365), closingPeriod: z.enum(['semanal','quinzenal','mensal','esgotamento']), terms: z.record(z.string(), z.string().max(4000)) }),
+  z.object({ action: z.literal('shipment'), partnerId: id, notes: note, items: z.array(z.object({ productId: id, qty, lot: z.string().max(100), serial: z.string().max(100) })).min(1).max(200) }),
   z.object({ action: z.literal('shipment_status'), id, status: z.enum(['separacao','em_transito','recebida','encerrada','cancelada']) }),
   z.object({ action: z.literal('sale'), itemId: id, qty, soldOn: date, mode: z.enum(['individual','consolidada']), notes: note }),
   z.object({ action: z.literal('settle'), partnerId: id, saleIds: z.array(id).min(1).max(1000), mode: z.enum(['parcial','periodico','integral']), periodStart: date.nullable(), periodEnd: date.nullable(), dueDate: date }),
@@ -20,7 +20,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('return_status'), id, status: z.enum(['autorizada','em_transito','recebida','rejeitada']) }),
   z.object({ action: z.literal('inventory'), itemId: id, physicalQty: z.number().int().min(0).max(1000000), reason: note.min(5) }),
   z.object({ action: z.literal('inventory_resolve'), id, decision: z.enum(['sem_ajuste','perda_sem_cobranca','perda_com_cobranca']), reason: note.min(5) }),
-  z.object({ action: z.literal('export_order'), orderId: id, partnerId: id, notes: note, prices: z.record(id, money.positive()).optional() }),
+  z.object({ action: z.literal('export_order'), orderId: id, partnerId: id, notes: note }),
 ])
 export type ConsignmentInput = z.infer<typeof schema>
 
@@ -33,7 +33,7 @@ async function access(context: { supabase: Parameters<typeof import('./admin-gua
 
 export const consignmentBoard = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { db, roles } = await access(context)
-  const [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products] = await Promise.all([
+  const [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products, settings] = await Promise.all([
     db.from('consignment_partners').select('*').order('created_at', { ascending: false }),
     db.from('consignment_shipments').select('*').order('created_at', { ascending: false }),
     db.from('consignment_items').select('*'), db.from('consignment_sales').select('*').order('created_at', { ascending: false }),
@@ -42,16 +42,24 @@ export const consignmentBoard = createServerFn({ method: 'GET' }).middleware([re
     db.from('consignment_returns').select('*').order('created_at', { ascending: false }),
     db.from('consignment_inventories').select('*').order('created_at', { ascending: false }),
     db.from('consignment_events').select('*').order('created_at', { ascending: false }).limit(500),
-    db.from('products').select('id,name,brand,category,stock,price,active').eq('active', true).order('name'),
+    db.from('products').select('id,slug,name,brand,brand_id,category,stock,price,active').eq('active', true).order('name'),
+    db.from('site_settings').select('value').eq('key', 'pricing').maybeSingle(),
   ])
-  for (const result of [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products]) if (result.error) throw new Error(result.error.message)
-  return { partners: partners.data ?? [], shipments: shipments.data ?? [], items: items.data ?? [], sales: sales.data ?? [], settlements: settlements.data ?? [], payments: payments.data ?? [], returns: returns.data ?? [], inventories: inventories.data ?? [], events: events.data ?? [], products: products.data ?? [], isAdmin: roles.isAdmin }
+  for (const result of [partners, shipments, items, sales, settlements, payments, returns, inventories, events, products, settings]) if (result.error) throw new Error(result.error.message)
+  const { normalizeRules } = await import('./pricing')
+  return {
+    partners: partners.data ?? [], shipments: shipments.data ?? [], items: items.data ?? [], sales: sales.data ?? [],
+    settlements: settlements.data ?? [], payments: payments.data ?? [], returns: returns.data ?? [], inventories: inventories.data ?? [], events: events.data ?? [],
+    products: (products.data ?? []).map(product => ({ id: product.id, slug: product.slug, name: product.name, brand: product.brand, brandId: product.brand_id, category: product.category, stock: product.stock, price: Number(product.price), active: product.active })),
+    pricingRules: normalizeRules(settings.data?.value ?? null),
+    isAdmin: roles.isAdmin,
+  }
 })
 
 export const consignmentOrderPartners = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { db } = await access(context)
   const { data: partnerRows, error } = await db.from('consignment_partners')
-    .select('id,customer_id,user_id,prices')
+    .select('id,customer_id,user_id')
     .eq('enabled', true)
     .eq('blocked', false)
     .order('created_at', { ascending: false })
@@ -77,7 +85,6 @@ export const consignmentOrderPartners = createServerFn({ method: 'GET' }).middle
       userId: partner.user_id,
       name: customer?.name || profile?.full_name || profile?.email || 'Cliente cadastrado',
       email: customer?.email || profile?.email || '',
-      prices: (partner.prices ?? {}) as Record<string, { supply: number; suggested: number }>,
     }
   })
 })
@@ -92,8 +99,23 @@ export const manageConsignment = createServerFn({ method: 'POST' }).middleware([
       _partner_id: data.partnerId,
       _notes: data.notes,
       _actor: context.userId,
-      _prices: data.prices ?? {},
+      _prices: {},
     })
+    if (error) throw new Error(error.message)
+    return result
+  }
+  if (data.action === 'shipment') {
+    const [productRows, settings] = await Promise.all([
+      db.from('products').select('id,slug,name,brand,brand_id,category,stock,price,active').in('id', data.items.map(item => item.productId)).eq('active', true),
+      db.from('site_settings').select('value').eq('key', 'pricing').maybeSingle(),
+    ])
+    if (productRows.error) throw new Error(productRows.error.message)
+    if (settings.error) throw new Error(settings.error.message)
+    const { normalizeRules } = await import('./pricing')
+    const { priceConsignmentShipmentItems } = await import('./consignment-pricing')
+    const products = (productRows.data ?? []).map(product => ({ id: product.id, slug: product.slug, name: product.name, brand: product.brand, brandId: product.brand_id, category: product.category, stock: product.stock, price: Number(product.price) }))
+    const payload = { ...data, items: priceConsignmentShipmentItems(data.items, products, normalizeRules(settings.data?.value ?? null)) }
+    const { data: result, error } = await db.rpc('manage_consignment', { _action: data.action, _data: payload, _actor: context.userId })
     if (error) throw new Error(error.message)
     return result
   }
