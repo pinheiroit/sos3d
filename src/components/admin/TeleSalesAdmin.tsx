@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/select";
 import { missingFiscalFields } from "@/lib/customer-fiscal";
 import { formatBRL } from "@/lib/catalog";
+import { applyCatalogPromotion, normalizeRules, pricingQueryOptions, type PromoProduct, type Quote } from "@/lib/pricing";
+import { telesalesPriceSummary } from "@/lib/telesales-pricing";
 import {
   createSalesOrder,
   deleteCustomer,
@@ -24,13 +26,15 @@ import {
   type UnifiedCustomer,
 } from "@/lib/admin.functions";
 
-type ProductOption = {
+type ProductOption = PromoProduct & {
   slug: string;
   name: string;
   brand: string;
   price: number;
+  oldPrice?: number;
   stock: number;
   active: boolean;
+  installments: Quote[];
 };
 
 function normalize(value: string) {
@@ -42,6 +46,12 @@ function normalize(value: string) {
 
 export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const queryClient = useQueryClient();
+  const pricing = useQuery(pricingQueryOptions);
+  const rules = useMemo(() => normalizeRules(pricing.data), [pricing.data]);
+  const pricedProducts = useMemo(
+    () => products.map((p) => applyCatalogPromotion(p, rules)),
+    [products, rules],
+  );
   const customers = useQuery({
     queryKey: ["admin-customers"],
     queryFn: () => listCustomers(),
@@ -84,13 +94,13 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const productMatches = useMemo(() => {
     const q = normalize(productSearch.trim());
     if (!q) return [];
-    return products.filter((p) => normalize(`${p.name} ${p.brand} ${p.slug}`).includes(q));
-  }, [products, productSearch]);
+    return pricedProducts.filter((p) => normalize(`${p.name} ${p.brand} ${p.slug}`).includes(q));
+  }, [pricedProducts, productSearch]);
 
   const cart = items
-    .map((i) => ({ ...i, product: products.find((p) => p.slug === i.slug) }))
-    .filter((i) => i.product);
-  const subtotal = cart.reduce((s, i) => s + (i.product?.price ?? 0) * i.qty, 0);
+    .map((i) => ({ ...i, product: pricedProducts.find((p) => p.slug === i.slug) }))
+    .filter((i): i is typeof i & { product: ReturnType<typeof applyCatalogPromotion<ProductOption>> } => Boolean(i.product));
+  const summary = pricing.data ? telesalesPriceSummary(cart, paymentMethod, Number(installmentMonths), rules) : null;
 
   const removeCustomerMutation = useMutation({
     mutationFn: (id: string) => deleteCustomer({ data: { id } } as never),
@@ -339,7 +349,8 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
                     {p.name} <span className="text-muted-foreground">· {p.brand}</span>
                   </span>
                   <span className="shrink-0 text-muted-foreground">
-                    {formatBRL(p.price)} · {p.stock} un
+                    {p.promotion && <span className="block text-primary"><s className="mr-2">{formatBRL(p.oldPrice ?? p.price)}</s>{p.promotion.percent}% de desconto</span>}
+                    <span className="font-semibold text-foreground">{formatBRL(p.price)}</span> · {p.stock} un
                   </span>
                 </button>
               ))}
@@ -363,8 +374,10 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{i.product?.name}</p>
                 <p className="text-xs text-muted-foreground">
+                  {i.product.promotion && <span className="mb-1 block text-primary"><s className="mr-2">De {formatBRL(i.product.oldPrice ?? i.product.price)}</s>{i.product.promotion.label} · {i.product.promotion.percent}% de desconto</span>}
                   {formatBRL(i.product?.price ?? 0)} · estoque {i.product?.stock}
                 </p>
+                {i.product.promotion && <p className="text-xs font-medium text-primary">Economize {formatBRL((i.product.oldPrice ?? i.product.price) - i.product.price)} por unidade</p>}
               </div>
               <div className="flex items-center gap-2">
                 <Input
@@ -458,16 +471,21 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-          <div>
-            <p className="text-sm text-muted-foreground">Estimativa de subtotal</p>
-            <p className="text-xl font-semibold">{formatBRL(subtotal)}</p>
-            <p className="text-xs text-muted-foreground">
-              Frete, descontos e juros são calculados no fechamento do pedido.
-            </p>
+          <div role="region" aria-label="Resumo da venda" className="w-full space-y-2 text-sm">
+            {summary ? <>
+              <div className="flex justify-between gap-3"><span>Valor dos produtos</span><span>{formatBRL(summary.originalSubtotal)}</span></div>
+              <div className="flex justify-between gap-3 font-semibold text-primary"><span>Desconto total</span><span>− {formatBRL(summary.totalDiscount)}</span></div>
+              {summary.paymentDiscount > 0 && <p className="text-xs text-muted-foreground">Inclui {formatBRL(summary.productDiscount)} em promoções e {formatBRL(summary.paymentDiscount)} pela forma de pagamento.</p>}
+              <div className="flex justify-between gap-3"><span>Subtotal com descontos</span><span>{formatBRL(summary.subtotal)}</span></div>
+              {summary.installmentAdjustment !== 0 && <div className="flex justify-between gap-3"><span>Ajuste do parcelamento</span><span>{formatBRL(summary.installmentAdjustment)}</span></div>}
+              <div className="flex justify-between gap-3"><span>Frete</span><span>{formatBRL(summary.shipping)}</span></div>
+              <div className="flex justify-between gap-3 border-t border-border pt-2 text-xl font-semibold"><span>Total da venda</span><span>{formatBRL(summary.total)}</span></div>
+              <p className="text-xs text-muted-foreground">Os valores são confirmados com as regras vigentes ao gerar o pedido.</p>
+            </> : <p className="text-muted-foreground">{pricing.isError ? "Não foi possível carregar as regras de preço. Tente novamente antes de gerar o pedido." : "Carregando regras de preço…"}</p>}
           </div>
           <Button
             variant="cta"
-            disabled={createOrderMutation.isPending}
+            disabled={createOrderMutation.isPending || !pricing.data}
             onClick={submitOrder}
           >
             <Plus className="mr-2 h-4 w-4" />
