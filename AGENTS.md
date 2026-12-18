@@ -9,8 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Sales/customer management share CustomerRegistrationDialog for consistent invoice validation.
-- Customer fiscal rules share customer-fiscal.ts; resolve stored flags/explicit customer IDs before sales, consignment charges and provider writes. Only admin edits flags; self-edits accept no IDs/flag changes to protect ownership.
+- Sales/customer management share CustomerRegistrationDialog; fiscal rules share customer-fiscal.ts; resolve stored flags/explicit customer IDs before sales, consignment charges and provider writes. Only admin edits flags; self-edits accept no IDs/flag changes to protect ownership.
 
 - Service orders (P.A./O.S.) tables are server-only (service_role grants, no client policies); all access goes through `src/lib/service.functions.ts`, which checks ownership or admin role — keeps previous-owner and internal bench data private.
 - Service files live in the private `service-files` bucket, uploaded via signed upload URLs and read via signed URLs; history (`service_events`) is append-only.
@@ -25,7 +24,7 @@
 - Service staff access accepts admin or seller roles; direct O.S. creation stores a customer snapshot in reported, links site accounts when supplied, and logs creation/edits without exposing internal records publicly.
 - O.S. mutation handlers send one fixed-recipient notification through service-notifications.server.ts after saving; managed email handles delivery and send failures must not undo the service record.
 - Consignment uses existing customer/profile links, server-only operational tables and service-role-only manage_consignment RPC after authenticated role checks; stock, settlements and payments are atomic and audit events append-only to prevent overselling and duplicate billing.
-- Consignment shipment actions share the same sale, return and settlement dialogs; settlement success navigates to receivables and pending mutations disable operational controls to prevent overlapping actions.
+- Consignment shipment actions share the sale/return/settlement dialogs; pending mutations disable controls to prevent overlapping actions.
 - Consignment form availability subtracts pending return reservations, shipment-context dialogs ignore unrelated listing filters, and changing shipment partner clears lines to prevent carrying another customer's negotiated prices.
 - Conta Azul OAuth uses a POST server route with bearer-session and admin checks, a single server-only token row, and no token responses or raw OAuth error logs; this protects the workspace-owned financial account.
 - OAuth token requests use a serialized form body and manual redirects; this stays Worker-compatible and never forwards credentials to a redirect target, while transport logs contain only allowlisted error categories.
