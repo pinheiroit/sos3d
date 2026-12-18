@@ -19,6 +19,7 @@ export type PricingRules = {
   pixDiscountPercent: number;
   boletoDiscountPercent: number;
   cardDiscountPercent: number;
+  telesalesMaxDiscountPercent: number;
   freeShippingFrom: number;
   flatShipping: number;
   defaultInstallments: number;
@@ -45,6 +46,7 @@ export const defaultPricingRules: PricingRules = {
   pixDiscountPercent: 0,
   boletoDiscountPercent: 0,
   cardDiscountPercent: 0,
+  telesalesMaxDiscountPercent: 0,
   freeShippingFrom: 500,
   flatShipping: 79,
   defaultInstallments: 12,
@@ -60,6 +62,7 @@ export function normalizeRules(value: unknown): PricingRules {
     pixDiscountPercent: num(v.pixDiscountPercent, defaultPricingRules.pixDiscountPercent),
     boletoDiscountPercent: num(v.boletoDiscountPercent, 0),
     cardDiscountPercent: num(v.cardDiscountPercent, 0),
+    telesalesMaxDiscountPercent: Math.max(0, Math.min(100, num(v.telesalesMaxDiscountPercent, 0))),
     freeShippingFrom: num(v.freeShippingFrom, defaultPricingRules.freeShippingFrom),
     flatShipping: num(v.flatShipping, defaultPricingRules.flatShipping),
     defaultInstallments: num(v.defaultInstallments, 12),

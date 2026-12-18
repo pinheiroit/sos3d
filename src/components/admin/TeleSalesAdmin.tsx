@@ -1,5 +1,6 @@
 import { CustomerRegistrationDialog, customerToForm, emptyCustomer, type CustomerForm } from "./CustomerRegistrationDialog";
 import { useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe, Headset, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +47,7 @@ function normalize(value: string) {
 
 export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const queryClient = useQueryClient();
+  const createSale = useServerFn(createSalesOrder);
   const pricing = useQuery(pricingQueryOptions);
   const rules = useMemo(() => normalizeRules(pricing.data), [pricing.data]);
   const pricedProducts = useMemo(
@@ -69,6 +71,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const [installmentMonths, setInstallmentMonths] = useState("1");
   const [status, setStatus] = useState("pendente");
   const [orderNotes, setOrderNotes] = useState("");
+  const [manualDiscount, setManualDiscount] = useState("");
 
   const rows: UnifiedCustomer[] = customers.data ?? [];
   const counts = useMemo(
@@ -100,7 +103,8 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const cart = items
     .map((i) => ({ ...i, product: pricedProducts.find((p) => p.slug === i.slug) }))
     .filter((i): i is typeof i & { product: ReturnType<typeof applyCatalogPromotion<ProductOption>> } => Boolean(i.product));
-  const summary = pricing.data ? telesalesPriceSummary(cart, paymentMethod, Number(installmentMonths), rules) : null;
+  const requestedDiscount = Number(manualDiscount.replace(",", "."));
+  const summary = pricing.data ? telesalesPriceSummary(cart, paymentMethod, Number(installmentMonths), rules, requestedDiscount) : null;
 
   const removeCustomerMutation = useMutation({
     mutationFn: (id: string) => deleteCustomer({ data: { id } } as never),
@@ -112,7 +116,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   });
 
   const createOrderMutation = useMutation({
-    mutationFn: (input: unknown) => createSalesOrder({ data: input } as never),
+    mutationFn: (input: unknown) => createSale({ data: input } as never),
     onSuccess: (result: { reference: string; total: number }) => {
       void queryClient.invalidateQueries({ queryKey: ["admin-customers"] });
       toast.success(`Pedido ${result.reference} criado`, {
@@ -120,6 +124,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
       });
       setItems([]);
       setOrderNotes("");
+      setManualDiscount("");
       void queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
       void queryClient.invalidateQueries({ queryKey: ["products"] });
     },
@@ -136,6 +141,10 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   }
 
   function submitOrder() {
+    if (!summary || summary.discountError) {
+      toast.error(summary?.discountError ?? "Aguarde o carregamento das regras de preço.");
+      return;
+    }
     if (!selectedCustomer) {
       toast.error("Selecione um cliente");
       return;
@@ -168,6 +177,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
         state: selectedCustomer.state,
       },
       paymentMethod,
+      manualDiscount: requestedDiscount,
       installmentMonths: paymentMethod === "cartao" ? Number(installmentMonths) || 1 : undefined,
       status,
       notes: orderNotes,
@@ -471,11 +481,25 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <div className="w-full">
+            <Label htmlFor="telesales-manual-discount">Desconto do operador (R$)</Label>
+            <Input id="telesales-manual-discount" inputMode="decimal" placeholder="0,00" className="mt-1 max-w-xs"
+              value={manualDiscount} onChange={(e) => setManualDiscount(e.target.value)}
+              disabled={!pricing.data || rules.telesalesMaxDiscountPercent === 0 || cart.length === 0}
+              aria-invalid={Boolean(summary?.discountError)} aria-describedby="telesales-discount-help" />
+            <p id="telesales-discount-help" className="mt-1 text-xs text-muted-foreground">{rules.telesalesMaxDiscountPercent === 0
+              ? "Desconto extra desativado. Configure o limite em Regras de preço."
+              : `Limite: ${rules.telesalesMaxDiscountPercent}% do valor após os descontos existentes, sem frete — até ${formatBRL(summary?.maxManualDiscount ?? 0)}.`}</p>
+            {summary?.discountError && <p role="alert" className="mt-1 text-sm text-destructive">{summary.discountError}</p>}
+          </div>
           <div role="region" aria-label="Resumo da venda" className="w-full space-y-2 text-sm">
             {summary ? <>
               <div className="flex justify-between gap-3"><span>Valor dos produtos</span><span>{formatBRL(summary.originalSubtotal)}</span></div>
+              <div className="flex justify-between gap-3"><span>Desconto nas promoções</span><span>− {formatBRL(summary.productDiscount)}</span></div>
+              {summary.paymentDiscount > 0 && <div className="flex justify-between gap-3"><span>Desconto da forma de pagamento</span><span>− {formatBRL(summary.paymentDiscount)}</span></div>}
+              <div className="flex justify-between gap-3"><span>Desconto do operador</span><span>− {formatBRL(summary.manualDiscount)}</span></div>
               <div className="flex justify-between gap-3 font-semibold text-primary"><span>Desconto total</span><span>− {formatBRL(summary.totalDiscount)}</span></div>
-              {summary.paymentDiscount > 0 && <p className="text-xs text-muted-foreground">Inclui {formatBRL(summary.productDiscount)} em promoções e {formatBRL(summary.paymentDiscount)} pela forma de pagamento.</p>}
+              <p className="text-xs text-muted-foreground">O desconto total reúne promoções, pagamento e desconto do operador, sem descontar novamente.</p>
               <div className="flex justify-between gap-3"><span>Subtotal com descontos</span><span>{formatBRL(summary.subtotal)}</span></div>
               {summary.installmentAdjustment !== 0 && <div className="flex justify-between gap-3"><span>Ajuste do parcelamento</span><span>{formatBRL(summary.installmentAdjustment)}</span></div>}
               <div className="flex justify-between gap-3"><span>Frete</span><span>{formatBRL(summary.shipping)}</span></div>
@@ -485,7 +509,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
           </div>
           <Button
             variant="cta"
-            disabled={createOrderMutation.isPending || !pricing.data}
+            disabled={createOrderMutation.isPending || !pricing.data || Boolean(summary?.discountError)}
             onClick={submitOrder}
           >
             <Plus className="mr-2 h-4 w-4" />

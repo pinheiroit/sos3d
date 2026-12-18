@@ -16,6 +16,7 @@ const rulesSchema = z.object({
   pixDiscountPercent: z.number().min(0).max(90).default(0),
   boletoDiscountPercent: z.number().min(0).max(90).default(0),
   cardDiscountPercent: z.number().min(0).max(90).default(0),
+  telesalesMaxDiscountPercent: z.number().min(0).max(100).default(0),
   freeShippingFrom: z.number().min(0).max(1_000_000).default(500),
   flatShipping: z.number().min(0).max(100_000).default(79),
   defaultInstallments: z.number().int().min(1).max(48).default(12),

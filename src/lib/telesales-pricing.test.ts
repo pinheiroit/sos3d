@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyCatalogPromotion, defaultPricingRules } from "./pricing";
-import { telesalesPriceSummary } from "./telesales-pricing";
+import { applyCatalogPromotion, defaultPricingRules, normalizeRules } from "./pricing";
+import { telesalesManualDiscount, telesalesPriceSummary } from "./telesales-pricing";
 
 const rules = { ...defaultPricingRules, flatShipping: 0, promos: [
   { id: "natal", label: "Natal", scope: "category" as const, target: "filamentos", percent: 10, active: true },
@@ -33,5 +33,36 @@ describe("resumo de preços das Televendas", () => {
     expect(telesalesPriceSummary([{ product: { ...product, installments: [{ months: 2, installment: 65, total: 130 }] }, qty: 2 }], "cartao", 2, rules))
       .toMatchObject({ installmentAdjustment: 17, total: 260 });
     expect(telesalesPriceSummary([], "pix", 1, rules)).toMatchObject({ originalSubtotal: 0, totalDiscount: 0, shipping: 0, total: 0 });
+  });
+  it("soma o desconto do operador ao total e reduz a venda uma única vez", () => {
+    expect(telesalesPriceSummary([{ product, qty: 2 }], "pix", 1, { ...rules, telesalesMaxDiscountPercent: 10 }, 20))
+      .toMatchObject({ productDiscount: 27, manualDiscount: 20, totalDiscount: 47, subtotal: 223, total: 223, maxManualDiscount: 24.3, discountError: null });
+  });
+  it("permite exatamente o limite e bloqueia um centavo acima", () => {
+    const r = { ...rules, telesalesMaxDiscountPercent: 10 };
+    expect(telesalesManualDiscount(243, 0, r, 24.3)).toEqual({ amount: 24.3, maxAmount: 24.3, error: null });
+    expect(telesalesManualDiscount(243, 0, r, 24.31)).toMatchObject({ amount: 0, error: "O desconto do operador excede o limite definido em Regras de preço." });
+  });
+  it("calcula o limite após promoção e pagamento e não inclui frete", () => {
+    const summary = telesalesPriceSummary([{ product, qty: 2 }], "pix", 1, { ...rules, pixDiscountPercent: 5, flatShipping: 79, telesalesMaxDiscountPercent: 10 }, 23.09);
+    expect(summary).toMatchObject({ paymentDiscount: 12.15, maxManualDiscount: 23.09, manualDiscount: 23.09, totalDiscount: 62.24, subtotal: 207.76, shipping: 79, total: 286.76 });
+  });
+  it("mantém bloqueado por padrão, sem mudar as regras salvas antigas", () => {
+    expect(normalizeRules({}).telesalesMaxDiscountPercent).toBe(0);
+    expect(telesalesManualDiscount(243, 0, rules, 1).error).not.toBeNull();
+    expect(telesalesManualDiscount(243, 0, rules, 0).error).toBeNull();
+  });
+  it("rejeita valores negativos, inválidos e frações de centavo", () => {
+    for (const amount of [-1, NaN, Infinity, 1.001]) {
+      expect(telesalesManualDiscount(243, 0, { ...rules, telesalesMaxDiscountPercent: 10 }, amount))
+        .toMatchObject({ amount: 0, error: "Informe um desconto válido em reais, com até duas casas decimais." });
+    }
+  });
+  it("revalida quando a quantidade ou o limite muda e não faz desconto sobre venda vazia", () => {
+    const r = { ...rules, telesalesMaxDiscountPercent: 10 };
+    expect(telesalesPriceSummary([{ product, qty: 2 }], "pix", 1, r, 20).discountError).toBeNull();
+    expect(telesalesPriceSummary([{ product, qty: 1 }], "pix", 1, r, 20).discountError).not.toBeNull();
+    expect(telesalesManualDiscount(243, 0, { ...r, telesalesMaxDiscountPercent: 5 }, 20).error).not.toBeNull();
+    expect(telesalesPriceSummary([], "pix", 1, r, 1)).toMatchObject({ manualDiscount: 0, total: 0 });
   });
 });

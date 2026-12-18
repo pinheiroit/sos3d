@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ const scopeLabels: Record<PromoRule["scope"], string> = {
 export function PricingAdmin({ products }: { products: PromotionSelectableProduct[] }) {
   const queryClient = useQueryClient();
   const rules = useQuery(pricingQueryOptions);
+  const saveRules = useServerFn(savePricingRules);
   const { categories } = useCategories();
   const brandsQuery = useQuery({
     queryKey: ["admin-brands"],
@@ -45,7 +47,7 @@ export function PricingAdmin({ products }: { products: PromotionSelectableProduc
   }, [rules.data]);
 
   const save = useMutation({
-    mutationFn: (values: PricingRules) => savePricingRules({ data: values } as never),
+    mutationFn: (values: PricingRules) => saveRules({ data: values } as never),
     onSuccess: () => {
       toast.success("Regras de negócio atualizadas");
       void queryClient.invalidateQueries({ queryKey: ["pricing-rules"] });
@@ -143,6 +145,15 @@ export function PricingAdmin({ products }: { products: PromotionSelectableProduc
             }
           />
         </div>
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold">Desconto do operador de Televendas</h3>
+        <Label htmlFor="telesales-max-discount" className="mt-3 block">Limite de desconto extra nas Televendas (%)</Label>
+        <Input id="telesales-max-discount" className="mt-1 max-w-xs" type="number" min={0} max={100} step="0.01"
+          value={state.telesalesMaxDiscountPercent}
+          onChange={(e) => setState({ ...state, telesalesMaxDiscountPercent: num(e.target.value) })} />
+        <p className="mt-2 text-xs text-muted-foreground">Percentual máximo sobre os produtos após promoções e desconto de pagamento, sem frete. O operador informa o desconto em reais no resumo da venda. Zero desativa o desconto extra. Use Salvar regras para aplicar.</p>
       </div>
 
       <div className="rounded-xl border border-border bg-card p-5">

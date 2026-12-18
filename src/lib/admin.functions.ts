@@ -1035,6 +1035,7 @@ export const deleteCustomer = createServerFn({ method: "POST" })
   });
 
 const salesOrderSchema = z.object({
+  manualDiscount: z.number().min(0).max(1_000_000).default(0),
   customerId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
   customer: customerSchema.omit({ id: true, userId: true, notes: true }),
@@ -1136,7 +1137,11 @@ export const createSalesOrder = createServerFn({ method: "POST" })
 
     const subtotal = round2(lines.reduce((s, l) => s + l.qty * l.unit_price, 0));
     const shipping = shippingFor(subtotal, rules);
-    const discount = round2((subtotal * paymentDiscountPercent(data.paymentMethod, rules)) / 100);
+    const paymentDiscount = round2((subtotal * paymentDiscountPercent(data.paymentMethod, rules)) / 100);
+    const { telesalesManualDiscount } = await import("./telesales-pricing");
+    const manual = telesalesManualDiscount(subtotal, paymentDiscount, rules, data.manualDiscount);
+    if (manual.error) throw new Error(manual.error);
+    const discount = round2(paymentDiscount + manual.amount);
     const total = round2(subtotal + shipping - discount);
 
     const address = {
@@ -1162,7 +1167,7 @@ export const createSalesOrder = createServerFn({ method: "POST" })
         customer_document: data.customer.document || null,
         shipping_address: address,
         payment_method: data.paymentMethod,
-        notes: [`Televendas`, data.notes].filter(Boolean).join(" - "),
+        notes: [`Televendas`, data.notes, ...(manual.amount > 0 ? [`Desconto do operador: R$ ${manual.amount.toFixed(2).replace(".", ",")}`] : [])].filter(Boolean).join(" - "),
         subtotal,
         shipping,
         discount,
