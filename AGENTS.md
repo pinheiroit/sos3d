@@ -34,3 +34,4 @@
 - Conta Azul reconciliation reads paged local/provider records behind admin checks, compares stable IDs/SKU/document/email and serializes provider reads; forcing integration reuses existing senders and never resends sent sales or silently overwrites divergent inventory. O.S. comparisons project only operational identifiers through service.functions.ts until a dedicated service sender exists.
 - Bulk reconciliation uses the existing authenticated single-record sender sequentially, customers/products before sales, with per-item results and only eligible pending/error records — preserves duplicate safeguards and avoids parallel provider writes.
 - Brands: `partner_brands` is the registry (`products.brand_id`); DB triggers sync the `products.brand` text. Promos never stack: pricing.ts `promoFor` = first active match in list order.
+- Quotes/orders share `sales-order.server.ts`; approval claims the quote first.

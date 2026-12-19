@@ -12,6 +12,7 @@ import {
   Wrench,
   Menu,
   BadgeCheck,
+  FileText,
   Package,
   PackageCheck,
   PackageMinus,
@@ -76,6 +77,7 @@ import { NfeImport } from "@/components/admin/NfeImport";
 import { NfeEmissao } from "@/components/admin/NfeEmissao";
 import { CustomerRegistrationDialog, customerToForm, emptyCustomer, type CustomerForm } from "@/components/admin/CustomerRegistrationDialog";
 import { TeleSalesAdmin } from "@/components/admin/TeleSalesAdmin";
+import { QuotesAdmin } from "@/components/admin/QuotesAdmin";
 import { OrderEditDialog, type EditableOrder } from "@/components/admin/OrderEditDialog";
 import { StockWithdrawalAdmin } from "@/components/admin/StockWithdrawalAdmin";
 import { AbandonedCartsAdmin } from "@/components/admin/AbandonedCartsAdmin";
@@ -183,6 +185,7 @@ type AdminSection =
   | "consignacao"
   | "assistencia"
   | "televendas"
+  | "orcamentos"
   | "pedidos"
   | "separacao"
   | "carrinhos"
@@ -212,6 +215,7 @@ const adminGroups = [
     label: "Vendas",
     items: [
       { value: "televendas", label: "Nova venda", icon: ShoppingCart },
+      { value: "orcamentos", label: "Orçamentos", icon: FileText },
       { value: "consignacao", label: "Consignação", icon: Boxes },
       { value: "pedidos", label: "Pedidos", icon: ReceiptText },
       { value: "separacao", label: "Separação", icon: PackageCheck },
@@ -264,7 +268,8 @@ const sectionCopy: Record<AdminSection, { title: string; description: string }> 
   consignacao: { title: "Consignação", description: "Parceiros, remessas, estoque consignado, fechamentos e financeiro." },
   overview: { title: "Visão geral", description: "Acompanhe os números e acesse as tarefas mais usadas." },
   assistencia: { title: "Ordens de serviço", description: "Pré-atendimentos, recebimento, diagnóstico, garantia, orçamento e encerramento das O.S." },
-  televendas: { title: "Nova venda", description: "Cadastre o cliente e monte um pedido pelo atendimento." },
+  televendas: { title: "Nova venda", description: "Cadastre o cliente e monte um pedido ou um orçamento pelo atendimento." },
+  orcamentos: { title: "Orçamentos", description: "Acompanhe a validade, aprove para gerar o pedido, recuse e imprima os orçamentos." },
   carrinhos: { title: "Carrinhos abandonados", description: "Veja quem montou carrinho e não finalizou, por onde entrou no site e de onde veio." },
   pedidos: { title: "Pedidos", description: "Acompanhe pedidos e atualize o andamento de cada venda." },
   separacao: {
@@ -1384,6 +1389,9 @@ function AdminPage() {
         </TabsContent>
         <TabsContent value="consignacao" className="mt-6">
           <ConsignmentAdmin />
+        </TabsContent>
+        <TabsContent value="orcamentos" className="mt-6">
+          <QuotesAdmin onNewQuote={() => selectSection("televendas")} />
         </TabsContent>
 
         <TabsContent value="televendas" className="mt-6">

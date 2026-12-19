@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertFiscalCustomer } from "./customer-fiscal";
 import { nfeSalePriceSchema } from "./nfe-pricing";
-import { assertCustomerCanReceiveSale } from "./customer-status";
+import { customerSchema, salesOrderSchema } from "./sales-order-schema";
 import type { Database } from "@/integrations/supabase/types";
 
 const specSchema = z.object({ label: z.string().max(120), value: z.string().max(400) });
@@ -815,23 +815,6 @@ export const processNfeStockEntry = createServerFn({ method: "POST" })
 
 // ============================ Televendas ============================
 
-const customerSchema = z.object({
-  requires_invoice: z.boolean().default(false),
-  id: z.string().uuid().optional(),
-  userId: z.string().uuid().optional(),
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().max(180).default(""),
-  phone: z.string().trim().max(40).default(""),
-  document: z.string().trim().max(40).default(""),
-  zip: z.string().trim().max(20).default(""),
-  street: z.string().trim().max(180).default(""),
-  neighborhood: z.string().trim().max(100).default(""),
-  number: z.string().trim().max(20).default(""),
-  complement: z.string().trim().max(120).default(""),
-  city: z.string().trim().max(120).default(""),
-  state: z.string().trim().max(60).default(""),
-  notes: z.string().trim().max(1000).default(""),
-});
 
 /** Cliente unificado: ficha de televendas e/ou conta criada no site. */
 export type UnifiedCustomer = {
@@ -1104,20 +1087,6 @@ export const deleteCustomer = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const salesOrderSchema = z.object({
-  manualDiscount: z.number().min(0).max(1_000_000).default(0),
-  customerId: z.string().uuid().optional(),
-  userId: z.string().uuid().optional(),
-  customer: customerSchema.omit({ id: true, userId: true, notes: true }),
-  paymentMethod: z.enum(["pix", "boleto", "cartao"]),
-  installmentMonths: z.number().int().min(1).max(48).optional(),
-  status: z.enum(["pendente", "pago", "em_producao", "enviado", "concluido"]).default("pendente"),
-  notes: z.string().trim().max(1000).default(""),
-  items: z
-    .array(z.object({ slug: z.string().trim().max(120), qty: z.number().int().min(1).max(999) }))
-    .min(1)
-    .max(60),
-});
 
 export const createSalesOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1126,147 +1095,26 @@ export const createSalesOrder = createServerFn({ method: "POST" })
     const { assertAdmin, adminClient } = await import("@/lib/admin-guard.server");
     await assertAdmin(context.supabase, context.userId);
     const db = await adminClient();
-    const { currentFiscalCustomer } = await import("./customer-fiscal.server");
-    const stored = data.customerId
-      ? await db.from("customers").select("*").eq("id", data.customerId).single().then(r => { if (r.error) throw new Error("Cliente não encontrado."); return r.data; })
-      : await currentFiscalCustomer(db, data.userId ?? null, data.customer.email, data.customer.document);
-    if (stored) {
-      assertCustomerCanReceiveSale(stored);
-      assertFiscalCustomer(stored);
-      data.customer = { ...data.customer, requires_invoice: stored.requires_invoice ?? false, name: stored.name, email: stored.email, phone: stored.phone, document: stored.document,
-        zip: stored.zip ?? "", street: stored.street ?? "", neighborhood: stored.neighborhood ?? "", number: stored.number ?? "",
-        complement: stored.complement ?? "", city: stored.city ?? "", state: stored.state ?? "" };
-    }
-    assertFiscalCustomer(data.customer);
-    if (data.userId) {
-      const { data: account } = await db
-        .from("profiles")
-        .select("id")
-        .eq("id", data.userId)
-        .maybeSingle();
-      if (!account) throw new Error("Conta do site não encontrada para este cliente.");
-    }
+    const { priceSalesOrder, writeSalesOrder } = await import("./sales-order.server");
+    const priced = await priceSalesOrder(db, data, context.userId);
+    data.customer = priced.customer;
+    const { lines, subtotal, shipping, discount, total, manualAmount, sellerName, address } = priced;
 
-
-    const slugs = data.items.map((i) => i.slug);
-    const [{ data: rows, error }, settings, sellerProfile] = await Promise.all([
-      db
-        .from("products")
-        .select("id, slug, name, brand, brand_id, category, price, stock, active, installments")
-        .in("slug", slugs),
-      db.from("site_settings").select("value").eq("key", "pricing").maybeSingle(),
-      db.from("profiles").select("full_name, email").eq("id", context.userId).maybeSingle(),
-    ]);
-    if (error) throw new Error(error.message);
-    if (sellerProfile.error) throw new Error(sellerProfile.error.message);
-    const sellerName = sellerProfile.data?.full_name?.trim() || sellerProfile.data?.email || "Vendedor";
-
-    const {
-      normalizeRules,
-      effectivePrice,
-      paymentDiscountPercent,
-      shippingFor,
-      round2,
-      quoteFor,
-    } = await import("@/lib/pricing");
-    const rules = normalizeRules(settings.data?.value ?? null);
-
-    type Plan = { months: number; installment: number; total: number };
-    const lines = data.items.map((item) => {
-      const product = (rows ?? []).find((r) => r.slug === item.slug);
-      if (!product) throw new Error(`Produto não encontrado: ${item.slug}`);
-      const base = effectivePrice(
-        {
-          slug: product.slug,
-          brand: product.brand,
-          brandId: product.brand_id,
-          category: product.category,
-          price: Number(product.price),
-        },
-        rules,
-      );
-      const plans = Array.isArray(product.installments)
-        ? (product.installments as unknown as Plan[]).filter((p) => p && p.total > 0)
-        : [];
-      const unit =
-        data.paymentMethod === "cartao"
-          ? quoteFor(
-              { price: base, installments: plans },
-              data.installmentMonths ?? rules.defaultInstallments,
-              rules,
-            ).total
-          : base;
-      return {
-        product_id: product.id,
-        product_slug: product.slug,
-        product_name: product.name,
-        qty: item.qty,
-        unit_price: unit,
-        stock: product.stock,
-      };
+    const order = await writeSalesOrder(db, {
+      userId: data.userId ?? null,
+      sellerId: context.userId,
+      sellerName,
+      customer: data.customer,
+      address,
+      paymentMethod: data.paymentMethod,
+      notes: [`Televendas`, data.notes, ...(manualAmount > 0 ? [`Desconto do operador: R$ ${manualAmount.toFixed(2).replace(".", ",")}`] : [])].filter(Boolean).join(" - "),
+      subtotal,
+      shipping,
+      discount,
+      total,
+      status: data.status,
+      lines,
     });
-
-    const subtotal = round2(lines.reduce((s, l) => s + l.qty * l.unit_price, 0));
-    const shipping = shippingFor(subtotal, rules);
-    const paymentDiscount = round2((subtotal * paymentDiscountPercent(data.paymentMethod, rules)) / 100);
-    const { telesalesManualDiscount } = await import("./telesales-pricing");
-    const manual = telesalesManualDiscount(subtotal, paymentDiscount, rules, data.manualDiscount);
-    if (manual.error) throw new Error(manual.error);
-    const discount = round2(paymentDiscount + manual.amount);
-    const total = round2(subtotal + shipping - discount);
-
-    const address = {
-      zip: data.customer.zip,
-      street: data.customer.street,
-      neighborhood: data.customer.neighborhood,
-      number: data.customer.number,
-      complement: data.customer.complement,
-      city: data.customer.city,
-      state: data.customer.state,
-    };
-
-    const { data: order, error: orderError } = await db
-      .from("orders")
-      .insert({
-        // Pedido de cliente com conta no site aparece em "Meus pedidos" dele.
-        user_id: data.userId ?? null,
-        seller_id: context.userId,
-        seller_name: sellerName,
-        customer_name: data.customer.name,
-        customer_email: data.customer.email || "televendas@sos3d.com.br",
-        customer_phone: data.customer.phone || null,
-        customer_document: data.customer.document || null,
-        shipping_address: address,
-        payment_method: data.paymentMethod,
-        notes: [`Televendas`, data.notes, ...(manual.amount > 0 ? [`Desconto do operador: R$ ${manual.amount.toFixed(2).replace(".", ",")}`] : [])].filter(Boolean).join(" - "),
-        subtotal,
-        shipping,
-        discount,
-        total,
-        status: data.status,
-      })
-      .select("id, reference, total")
-      .single();
-    if (orderError) throw new Error(orderError.message);
-
-    const { error: itemsError } = await db.from("order_items").insert(
-      lines.map((l) => ({
-        order_id: order.id,
-        product_id: l.product_id,
-        product_slug: l.product_slug,
-        product_name: l.product_name,
-        qty: l.qty,
-        unit_price: l.unit_price,
-      })),
-    );
-    if (itemsError) throw new Error(itemsError.message);
-
-    for (const l of lines) {
-      await db
-        .from("products")
-        .update({ stock: Math.max(0, l.stock - l.qty) })
-        .eq("id", l.product_id);
-    }
 
     // Mantém a ficha do cliente atualizada (e cria a ficha vinculada para contas do site).
     if (data.customerId || data.userId) {

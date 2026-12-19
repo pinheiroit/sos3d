@@ -34,6 +34,13 @@ export type OrderDoc = {
   discount?: number | string | null;
   total: number | string;
   items: OrderDocItem[];
+  /** "orcamento" troca o título, aplica as cores do site e mostra a validade. */
+  kind?: "pedido" | "orcamento";
+  /** Último dia de validade do orçamento (AAAA-MM-DD). */
+  valid_until?: string | null;
+  validity_days?: number | null;
+  seller_name?: string | null;
+  installment_months?: number | null;
 };
 
 const esc = (v: unknown) =>
@@ -90,6 +97,20 @@ const CSS = `
 .sos-doc h3{margin:22px 0 8px;font-size:14px;font-weight:600;color:#111}
 .sos-doc .pay th{text-align:left;font-weight:600;color:#111;padding:6px 12px}
 .sos-doc .pay td{padding:4px 12px;color:#6b7280}.sos-doc .pay .r{text-align:right}
+.sos-doc .label{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1c3d5a}
+.sos-doc.quote .top{border-bottom:3px solid #1c3d5a}
+.sos-doc.quote .top .ref b{color:#1c3d5a}
+.sos-doc.quote .company{border-bottom:2px solid #1c3d5a}
+.sos-doc.quote .cinfo h1{color:#1c3d5a}
+.sos-doc.quote .customer{border-color:#1c3d5a}
+.sos-doc.quote .items th{background:#1c3d5a;color:#fff;border-bottom-color:#1c3d5a}
+.sos-doc.quote .items tr.sum td{border-bottom:2px solid #1c3d5a}
+.sos-doc.quote .net{color:#1c3d5a;font-size:16px}
+.sos-doc.quote .notes{border-color:#1c3d5a}
+.sos-doc .validity{margin-top:16px;border:1px solid #e58a3c;border-left:6px solid #e58a3c;background:#fff7ef;padding:12px 16px}
+.sos-doc .validity p{margin:2px 0}.sos-doc .validity b{color:#111}
+.sos-doc .sign{margin-top:48px;display:flex;gap:40px}
+.sos-doc .sign div{flex:1;border-top:1px solid #111;padding-top:6px;color:#6b7280;font-size:12px}
 .sos-doc .notes{margin-top:16px;padding:10px 0;border-top:2px solid #111;border-bottom:2px solid #111;min-height:44px;white-space:pre-wrap}
 `;
 
@@ -120,11 +141,23 @@ export function buildOrderHtml(o: OrderDoc, logoUrl: string | null): { html: str
     ? `<img src="${esc(logoUrl)}" alt="SOS.3D" crossorigin="anonymous">`
     : `<span>SOS.3D</span>`;
 
-  const html = `<div class="sos-doc">
-<div class="top"><span class="date">${esc(dateBR(o.created_at))}</span><span class="ref">Pedido <b>${esc(o.reference)}</b></span></div>
+  const quote = o.kind === "orcamento";
+  const dayBR = (day: string) => day.slice(0, 10).split("-").reverse().join("/");
+  const validity = quote && o.valid_until
+    ? `<div class="validity"><p class="label">Validade do orçamento</p>
+<p><b>${o.validity_days ? `${esc(o.validity_days)} dia(s) — ` : ""}válido até ${esc(dayBR(o.valid_until))}</b> (emitido em ${esc(dateBR(o.created_at))}).</p>
+<p class="muted">Após essa data, preços, condições e disponibilidade dos produtos ficam sujeitos a nova confirmação.</p></div>`
+    : "";
+  const payNote = quote
+    ? `${payLabel}${o.installment_months && o.installment_months > 1 ? ` em ${o.installment_months}x` : ""} — Orçamento Nº ${o.reference}`
+    : `${payLabel} — Pedido ${o.reference}`;
+
+  const html = `<div class="sos-doc${quote ? " quote" : ""}">
+<div class="top"><span class="date">${esc(dateBR(o.created_at))}</span><span class="ref">${quote ? "Orçamento" : "Pedido"} <b>${quote ? "Nº " : ""}${esc(o.reference)}</b></span></div>
 <div class="company">
   <div class="logo">${logo}</div>
   <div class="cinfo">
+    ${quote ? '<p class="label">Emitente</p>' : ""}
     <h1>${esc(COMPANY.name)}</h1>
     <p>${esc(COMPANY.address)}</p>
     <p class="muted legal">${esc(COMPANY.legalName)}</p>
@@ -133,11 +166,13 @@ export function buildOrderHtml(o: OrderDoc, logoUrl: string | null): { html: str
   <div class="contact"><p class="phone">${esc(COMPANY.phone)}</p><p>${esc(COMPANY.email)}</p></div>
 </div>
 <div class="customer">
+  ${quote ? '<p class="label">Cliente</p>' : ""}
   <h2>${esc(o.customer_name)}</h2>
   ${o.customer_document ? `<p>CPF/CNPJ: ${esc(o.customer_document)}</p>` : ""}
   ${[o.customer_phone, o.customer_email].filter(Boolean).length ? `<p class="muted">${esc([o.customer_phone, o.customer_email].filter(Boolean).join(" • "))}</p>` : ""}
-  <p>${addr.pickup ? "<b>Entrega:</b> Coleta (retirada no local)" : addr.text ? `<b>Entrega:</b> ${esc(addr.text)}` : ""}</p>
+  <p>${addr.pickup ? "<b>Entrega:</b> Coleta (retirada no local)" : addr.text ? `<b>${quote ? "Endereço" : "Entrega"}:</b> ${esc(addr.text)}` : ""}</p>
 </div>
+${validity}
 <table class="items">
   <thead><tr><th class="c">Qt.</th><th>Produto/Serviço</th><th>Detalhe do item</th><th class="r">Valor unitário</th><th class="r">Subtotal</th></tr></thead>
   <tbody>${rows}
@@ -148,9 +183,11 @@ export function buildOrderHtml(o: OrderDoc, logoUrl: string | null): { html: str
 <h3>Condição de pagamento:</h3>
 <table class="pay" style="width:auto">
   <thead><tr><th>Nº</th><th>Vencimento</th><th class="r">Valor (R$)</th><th>Observações</th></tr></thead>
-  <tbody><tr><td>1</td><td>${esc(dateBR(o.created_at))}</td><td class="r">${num(total)}</td><td>${esc(payLabel)} — Pedido ${esc(o.reference)}</td></tr></tbody>
+  <tbody><tr><td>1</td><td>${quote ? "Na aprovação" : esc(dateBR(o.created_at))}</td><td class="r">${num(total)}</td><td>${esc(payNote)}</td></tr></tbody>
 </table>
 <div class="notes">${esc(o.notes ?? "")}</div>
+${quote ? `${o.seller_name ? `<p class="muted" style="margin:10px 0 0">Vendedor: ${esc(o.seller_name)}</p>` : ""}
+<div class="sign"><div>Aprovação do cliente (assinatura)</div><div>Data da aprovação</div></div>` : ""}
 </div>`;
   return { html, css: CSS };
 }
@@ -161,11 +198,11 @@ const absolute = (url: string | null) => (url ? new URL(url, window.location.ori
 export function printOrder(o: OrderDoc, logoUrl: string | null) {
   const w = window.open("", "_blank");
   if (!w) {
-    alert("Permita pop-ups para imprimir o pedido.");
+    alert("Permita pop-ups para imprimir o documento.");
     return;
   }
   const { html, css } = buildOrderHtml(o, absolute(logoUrl));
-  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Pedido ${esc(o.reference)}</title>
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${o.kind === "orcamento" ? "Orçamento Nº" : "Pedido"} ${esc(o.reference)}</title>
 <style>@page{size:A4;margin:0}html,body{margin:0;background:#e5e7eb}body{display:flex;justify-content:center;padding:16px 0}
 @media print{html,body{background:#fff}body{padding:0}.sos-doc{min-height:auto!important}}
 ${css}</style></head><body>${html}
@@ -216,7 +253,7 @@ export async function downloadOrderPdf(o: OrderDoc, logoUrl: string | null) {
       // Evita uma página quase vazia só com a margem inferior.
       if (canvas.height - offset < 40 * 2) break;
     }
-    pdf.save(`Pedido_${o.reference}.pdf`);
+    pdf.save(`${o.kind === "orcamento" ? "Orcamento" : "Pedido"}_${o.reference}.pdf`);
   } finally {
     host.remove();
   }

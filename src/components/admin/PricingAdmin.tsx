@@ -157,6 +157,15 @@ export function PricingAdmin({ products }: { products: PromotionSelectableProduc
       </div>
 
       <div className="rounded-xl border border-border bg-card p-5">
+        <h3 className="text-sm font-semibold">Orçamentos</h3>
+        <Label htmlFor="quote-validity-days" className="mt-3 block">Validade do orçamento (dias)</Label>
+        <Input id="quote-validity-days" className="mt-1 max-w-xs" type="number" min={1} max={365} step={1}
+          value={state.quoteValidityDays}
+          onChange={(e) => setState({ ...state, quoteValidityDays: Math.min(365, Math.max(1, Math.round(num(e.target.value)) || 1)) })} />
+        <p className="mt-2 text-xs text-muted-foreground">Quantos dias um orçamento novo fica válido para aprovação, contados da data de emissão. Vale para os próximos orçamentos e para renovações; orçamentos já emitidos mantêm a data impressa. Use Salvar regras para aplicar.</p>
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-semibold">Promoções por escopo</h3>

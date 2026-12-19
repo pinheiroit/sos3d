@@ -1539,6 +1539,105 @@ export type Database = {
         }
         Relationships: []
       }
+      quotes: {
+        Row: {
+          created_at: string
+          customer: NonNullable<Json>
+          customer_id: string | null
+          customer_name: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string
+          discount: number
+          id: string
+          installment_months: number | null
+          items: NonNullable<Json>
+          manual_discount: number
+          notes: string
+          number: number
+          order_id: string | null
+          order_reference: string | null
+          payment_method: string
+          seller_id: string | null
+          seller_name: string
+          shipping: number
+          status: string
+          subtotal: number
+          total: number
+          updated_at: string
+          user_id: string | null
+          valid_until: string
+          validity_days: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer?: NonNullable<Json>
+          customer_id?: string | null
+          customer_name?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          discount?: number
+          id?: string
+          installment_months?: number | null
+          items?: NonNullable<Json>
+          manual_discount?: number
+          notes?: string
+          number?: never
+          order_id?: string | null
+          order_reference?: string | null
+          payment_method: string
+          seller_id?: string | null
+          seller_name?: string
+          shipping?: number
+          status?: string
+          subtotal?: number
+          total?: number
+          updated_at?: string
+          user_id?: string | null
+          valid_until: string
+          validity_days: number
+        }
+        Update: {
+          created_at?: string
+          customer?: NonNullable<Json>
+          customer_id?: string | null
+          customer_name?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string
+          discount?: number
+          id?: string
+          installment_months?: number | null
+          items?: NonNullable<Json>
+          manual_discount?: number
+          notes?: string
+          number?: never
+          order_id?: string | null
+          order_reference?: string | null
+          payment_method?: string
+          seller_id?: string | null
+          seller_name?: string
+          shipping?: number
+          status?: string
+          subtotal?: number
+          total?: number
+          updated_at?: string
+          user_id?: string | null
+          valid_until?: string
+          validity_days?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_events: {
         Row: {
           actor_id: string | null

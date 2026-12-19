@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { DEFAULT_QUOTE_VALIDITY_DAYS, normalizeQuoteValidityDays } from "./quotes";
 import { getPricingRules } from "@/lib/pricing.functions";
 
 /** Regra promocional cadastrada pelo admin. */
@@ -20,6 +21,8 @@ export type PricingRules = {
   boletoDiscountPercent: number;
   cardDiscountPercent: number;
   telesalesMaxDiscountPercent: number;
+  /** Dias de validade de um orçamento novo. */
+  quoteValidityDays: number;
   freeShippingFrom: number;
   flatShipping: number;
   defaultInstallments: number;
@@ -47,6 +50,7 @@ export const defaultPricingRules: PricingRules = {
   boletoDiscountPercent: 0,
   cardDiscountPercent: 0,
   telesalesMaxDiscountPercent: 0,
+  quoteValidityDays: DEFAULT_QUOTE_VALIDITY_DAYS,
   freeShippingFrom: 500,
   flatShipping: 79,
   defaultInstallments: 12,
@@ -63,6 +67,7 @@ export function normalizeRules(value: unknown): PricingRules {
     boletoDiscountPercent: num(v.boletoDiscountPercent, 0),
     cardDiscountPercent: num(v.cardDiscountPercent, 0),
     telesalesMaxDiscountPercent: Math.max(0, Math.min(100, num(v.telesalesMaxDiscountPercent, 0))),
+    quoteValidityDays: normalizeQuoteValidityDays(v.quoteValidityDays),
     freeShippingFrom: num(v.freeShippingFrom, defaultPricingRules.freeShippingFrom),
     flatShipping: num(v.flatShipping, defaultPricingRules.flatShipping),
     defaultInstallments: num(v.defaultInstallments, 12),

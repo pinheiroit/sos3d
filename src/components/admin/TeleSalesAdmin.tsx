@@ -2,7 +2,7 @@ import { CustomerRegistrationDialog, customerToForm, emptyCustomer, type Custome
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe, Headset, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
+import { FileText, Globe, Headset, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,8 @@ import {
   listCustomers,
   type UnifiedCustomer,
 } from "@/lib/admin.functions";
+import { saveQuote } from "@/lib/quotes.functions";
+import { formatQuoteDate } from "@/lib/quotes";
 
 type ProductOption = PromoProduct & {
   slug: string;
@@ -50,6 +52,7 @@ function normalize(value: string) {
 export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
   const queryClient = useQueryClient();
   const createSale = useServerFn(createSalesOrder);
+  const createQuote = useServerFn(saveQuote);
   const pricing = useQuery(pricingQueryOptions);
   const rules = useMemo(() => normalizeRules(pricing.data), [pricing.data]);
   const pricedProducts = useMemo(
@@ -132,6 +135,20 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
     onError: (e: Error) => toast.error("Erro ao gerar pedido", { description: e.message }),
   });
 
+  const saveQuoteMutation = useMutation({
+    mutationFn: (input: unknown) => createQuote({ data: input } as never),
+    onSuccess: (result: { number: number; total: number; validUntil: string }) => {
+      toast.success(`Orçamento nº ${result.number} gravado`, {
+        description: `Total ${formatBRL(result.total)} · válido até ${formatQuoteDate(result.validUntil)}. Acompanhe em Orçamentos.`,
+      });
+      setItems([]);
+      setOrderNotes("");
+      setManualDiscount("");
+      void queryClient.invalidateQueries({ queryKey: ["admin-quotes"] });
+    },
+    onError: (e: Error) => toast.error("Erro ao gravar orçamento", { description: e.message }),
+  });
+
   function addItem(slug: string) {
     setItems((prev) => {
       const existing = prev.find((i) => i.slug === slug);
@@ -141,7 +158,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
     setProductSearch("");
   }
 
-  function submitOrder() {
+  function submitOrder(asQuote = false) {
     if (!summary || summary.discountError) {
       toast.error(summary?.discountError ?? "Aguarde o carregamento das regras de preço.");
       return;
@@ -160,7 +177,7 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
       toast.error("Adicione ao menos um produto");
       return;
     }
-    createOrderMutation.mutate({
+    (asQuote ? saveQuoteMutation : createOrderMutation).mutate({
       customerId: selectedCustomer.customerId ?? undefined,
       userId: selectedCustomer.userId ?? undefined,
       customer: {
@@ -512,14 +529,27 @@ export function TeleSalesAdmin({ products }: { products: ProductOption[] }) {
               <p className="text-xs text-muted-foreground">Os valores são confirmados com as regras vigentes ao gerar o pedido.</p>
             </> : <p className="text-muted-foreground">{pricing.isError ? "Não foi possível carregar as regras de preço. Tente novamente antes de gerar o pedido." : "Carregando regras de preço…"}</p>}
           </div>
-          <Button
-            variant="cta"
-            disabled={createOrderMutation.isPending || !pricing.data || Boolean(summary?.discountError)}
-            onClick={submitOrder}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {createOrderMutation.isPending ? "Gerando…" : "Gerar pedido"}
-          </Button>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2">
+            <p className="mr-auto text-xs text-muted-foreground">
+              O orçamento guarda estes preços por {rules.quoteValidityDays} dia(s) e não baixa estoque.
+            </p>
+            <Button
+              variant="outline"
+              disabled={saveQuoteMutation.isPending || createOrderMutation.isPending || !pricing.data || Boolean(summary?.discountError)}
+              onClick={() => submitOrder(true)}
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              {saveQuoteMutation.isPending ? "Gravando…" : "Salvar como orçamento"}
+            </Button>
+            <Button
+              variant="cta"
+              disabled={createOrderMutation.isPending || saveQuoteMutation.isPending || !pricing.data || Boolean(summary?.discountError)}
+              onClick={() => submitOrder()}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              {createOrderMutation.isPending ? "Gerando…" : "Gerar pedido"}
+            </Button>
+          </div>
         </div>
       </section>
 
