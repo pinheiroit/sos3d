@@ -171,6 +171,7 @@ export function SalesFiltersBar({
   if (filters.delivery !== "all") chips.push({ label: filters.delivery === "coleta" ? "Coleta" : "Envio", clear: () => set("delivery", "all") });
   if (filters.seller !== "all") chips.push({ label: `Vendedor: ${sellerOptions.find((s) => s.value === filters.seller)?.label ?? "Selecionado"}`, clear: () => set("seller", "all") });
   if (filters.picker !== "all") chips.push({ label: `Separador: ${pickerOptions.find((p) => p.value === filters.picker)?.label ?? "Selecionado"}`, clear: () => set("picker", "all") });
+  if (filters.includeConsignment) chips.push({ label: "Considerando vendas consignadas", clear: () => set("includeConsignment", false) });
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-3 md:p-4">
@@ -255,6 +256,14 @@ export function SalesFiltersBar({
             })}
           />
           <Label htmlFor="sales-include-cancelled">Incluir pedidos cancelados</Label>
+        </div>
+        <div className="flex min-h-9 items-center gap-2">
+          <Checkbox
+            id="sales-include-consignment"
+            checked={filters.includeConsignment}
+            onCheckedChange={(checked) => set("includeConsignment", checked === true)}
+          />
+          <Label htmlFor="sales-include-consignment">Considerar vendas consignadas</Label>
         </div>
         {!isDefault && (
           <Button variant="ghost" onClick={() => onChange(defaultSalesFilters)}>

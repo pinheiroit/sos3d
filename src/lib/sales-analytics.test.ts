@@ -77,6 +77,22 @@ describe("vendas do painel", () => {
     ]);
   });
 
+  it("inicia sem vendas consignadas e as considera somente quando a opção estiver marcada", () => {
+    const input = [
+      order({ id: "comum", total: 200 }),
+      order({ id: "consignada", total: 300, consignment_shipment_id: "remessa-1" }),
+    ];
+    const filters = { ...defaultSalesFilters, period: "all" as const };
+
+    expect(defaultSalesFilters.includeConsignment).toBe(false);
+    expect(filterOrders(input, products, filters).map((row) => row.id)).toEqual(["comum"]);
+    expect(computeKpis(filterOrders(input, products, filters), false)).toMatchObject({ revenue: 200, orders: 1 });
+
+    const included = filterOrders(input, products, { ...filters, includeConsignment: true });
+    expect(included.map((row) => row.id)).toEqual(["comum", "consignada"]);
+    expect(computeKpis(included, false)).toMatchObject({ revenue: 500, orders: 2 });
+  });
+
   it("inclui cancelados somente quando a opção estiver marcada e continua respeitando o status", () => {
     const filters = { ...defaultSalesFilters, period: "all" as const, includeCancelled: true };
     expect(filterOrders(orders, products, filters)).toHaveLength(3);
