@@ -47,8 +47,16 @@ export const contaAzulOrderSyncs = createServerFn({ method: 'GET' }).middleware(
   const { assertAdmin, adminClient } = await import('./admin-guard.server')
   await assertAdmin(context.supabase, context.userId)
   const db = await adminClient()
-  const { data } = await db.from('conta_azul_order_sync').select('order_id,status,external_number,situacao,error,updated_at').order('updated_at', { ascending: false }).limit(1000)
-  return data ?? []
+  // Read every page: the "not sent" filter in Pedidos needs the complete list.
+  const rows: { order_id: string; status: string; external_number: number | null; situacao: string | null; error: string | null; updated_at: string }[] = []
+  for (let from = 0; ; ) {
+    const { data, error } = await db.from('conta_azul_order_sync').select('order_id,status,external_number,situacao,error,updated_at').order('order_id').range(from, from + 999)
+    if (error) throw new Error('Não foi possível ler os envios da Conta Azul.')
+    rows.push(...(data ?? []))
+    if (!data?.length) break
+    from += data.length
+  }
+  return rows
 })
 
 export const sendOrderToContaAzul = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

@@ -8,12 +8,16 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { contaAzulOrderSyncs, sendOrderToContaAzul } from '@/lib/conta-azul.functions'
 
-export function ContaAzulOrderButton({ orderId, reference, cancelled }: { orderId: string; reference: string; cancelled: boolean }) {
+export function useContaAzulOrderSyncs() {
   const list = useServerFn(contaAzulOrderSyncs)
+  return useQuery({ queryKey: ['conta-azul-order-syncs'], queryFn: () => list(), staleTime: 30_000 })
+}
+
+export function ContaAzulOrderButton({ orderId, reference, cancelled }: { orderId: string; reference: string; cancelled: boolean }) {
   const send = useServerFn(sendOrderToContaAzul)
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const { data } = useQuery({ queryKey: ['conta-azul-order-syncs'], queryFn: () => list(), staleTime: 30_000 })
+  const { data } = useContaAzulOrderSyncs()
   const sync = data?.find(s => s.order_id === orderId)
   const mutation = useMutation({
     mutationFn: (situacao: 'EM_ANDAMENTO' | 'APROVADO') => send({ data: { orderId, situacao } }),

@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -86,7 +87,8 @@ import { ConsignmentAdmin } from "@/components/admin/ConsignmentAdmin";
 import { CoursesAdmin } from "@/components/admin/CoursesAdmin";
 import { SellerPickingAdmin, type PickingOrderRow } from "@/components/admin/SellerPickingAdmin";
 import { OrderDocumentActions } from "@/components/admin/OrderDocumentActions";
-import { ContaAzulOrderButton } from "@/components/admin/ContaAzulOrderButton";
+import { ContaAzulOrderButton, useContaAzulOrderSyncs } from "@/components/admin/ContaAzulOrderButton";
+import { ordersNotSentToContaAzul } from "@/lib/conta-azul-order-filter";
 import { OrderSellerSelect } from "@/components/admin/OrderSellerSelect";
 import { ExportOrderConsignmentDialog, type ExportableOrder } from "@/components/admin/ExportOrderConsignmentDialog";
 import { createSeller, setMemberSeller } from "@/lib/picking.functions";
@@ -673,6 +675,15 @@ function AdminPage() {
   const filteredSalesOrders = useMemo(
     () => filterOrders(salesOrders, salesProducts, salesFilters),
     [salesOrders, salesProducts, salesFilters],
+  );
+  // Pedidos only: orders with no sale recorded in Conta Azul yet.
+  const [onlyNotSentToContaAzul, setOnlyNotSentToContaAzul] = useState(false);
+  const contaAzulSyncs = useContaAzulOrderSyncs();
+  const pedidosOrders = useMemo(
+    () => onlyNotSentToContaAzul && contaAzulSyncs.data
+      ? ordersNotSentToContaAzul(filteredSalesOrders, contaAzulSyncs.data)
+      : filteredSalesOrders,
+    [onlyNotSentToContaAzul, contaAzulSyncs.data, filteredSalesOrders],
   );
 
   const brandOptions = useMemo(
@@ -1437,24 +1448,36 @@ function AdminPage() {
             products={salesProducts}
             lookups={salesLookups}
           />
-          <OrdersSummary orders={filteredSalesOrders} itemFilter={hasItemFilter(salesFilters)} />
+          <div className="flex min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2">
+            <Checkbox
+              id="orders-not-sent-conta-azul"
+              checked={onlyNotSentToContaAzul}
+              disabled={!contaAzulSyncs.data}
+              onCheckedChange={(checked) => setOnlyNotSentToContaAzul(checked === true)}
+            />
+            <Label htmlFor="orders-not-sent-conta-azul">Somente não enviados à Conta Azul</Label>
+            {contaAzulSyncs.isError && (
+              <span className="text-xs text-destructive">Não foi possível ler os envios da Conta Azul.</span>
+            )}
+          </div>
+          <OrdersSummary orders={pedidosOrders} itemFilter={hasItemFilter(salesFilters)} />
           {(data?.orders ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhum pedido registrado ainda.</p>
           ) : (
-            filteredSalesOrders.length === 0 && (
+            pedidosOrders.length === 0 && (
               <div className="rounded-lg border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
                 Nenhum pedido com esses filtros.{" "}
                 <button
                   type="button"
                   className="text-tech underline-offset-4 hover:underline"
-                  onClick={() => setSalesFilters({ ...defaultSalesFilters, period: "all" })}
+                  onClick={() => { setSalesFilters({ ...defaultSalesFilters, period: "all" }); setOnlyNotSentToContaAzul(false); }}
                 >
                   Ver todos os pedidos
                 </button>
               </div>
             )
           )}
-          {filteredSalesOrders.map((o) => (
+          {pedidosOrders.map((o) => (
             <div key={o.id} className="rounded-xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
