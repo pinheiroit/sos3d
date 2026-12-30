@@ -21,6 +21,8 @@ import { createOrder, getMyCheckoutData } from "@/lib/orders.functions";
 import { useSiteContent } from "@/lib/site-content";
 import { useSession } from "@/lib/session";
 import { checkoutFieldRequirements } from "@/lib/customer-fiscal";
+import { stateCode } from "@/lib/brazil-locations";
+import { CepStatusText, CitySelect, StateSelect, useCepLookup } from "@/components/AddressLocationFields";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
@@ -87,6 +89,11 @@ function CheckoutPage() {
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF((prev) => ({ ...prev, [k]: e.target.value }));
+
+  const cep = useCepLookup((address) => setF((prev) => ({
+    ...prev, uf: address.state, cidade: address.city,
+    rua: address.street || prev.rua, bairro: address.neighborhood || prev.bairro,
+  })));
 
   useEffect(() => {
     trackCheckout({ name: f.nome, email: f.email, phone: f.tel });
@@ -210,6 +217,10 @@ function CheckoutPage() {
         className="mt-10 grid gap-8 lg:grid-cols-[1fr_360px]"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (requiredFields.address && (!f.uf || !f.cidade)) {
+            toast.error("Escolha o estado e a cidade do endereço.");
+            return;
+          }
           setSending(true);
           try {
             const result = await createOrder({
@@ -315,7 +326,8 @@ function CheckoutPage() {
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="sm:col-span-1">
                 <Label htmlFor="cep">CEP</Label>
-                <Input id="cep" required={requiredFields.address} className="mt-2" autoComplete="postal-code"  value={f.cep} onChange={set("cep")} />
+                <Input id="cep" required={requiredFields.address} className="mt-2" autoComplete="postal-code"  inputMode="numeric" placeholder="00000-000" value={f.cep} onChange={(e) => { set("cep")(e); cep.lookup(e.target.value); }} />
+                <CepStatusText status={cep.status} />
               </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="rua">Endereço</Label>
@@ -330,12 +342,14 @@ function CheckoutPage() {
                 <Input id="bairro" required={requiredFields.address} className="mt-2" value={f.bairro} onChange={set("bairro")} />
               </div>
               <div>
-                <Label htmlFor="cidade">Cidade</Label>
-                <Input id="cidade" required={requiredFields.address} className="mt-2"  value={f.cidade} onChange={set("cidade")} />
+                <Label htmlFor="uf">Estado</Label>
+                <StateSelect id="uf" className="mt-2" value={f.uf}
+                  onChange={(uf) => setF((prev) => ({ ...prev, uf, cidade: stateCode(prev.uf) === uf ? prev.cidade : "" }))} />
               </div>
               <div>
-                <Label htmlFor="uf">Estado</Label>
-                <Input id="uf" required={requiredFields.address} className="mt-2"  value={f.uf} onChange={set("uf")} />
+                <Label htmlFor="cidade">Cidade</Label>
+                <CitySelect id="cidade" className="mt-2" state={f.uf} value={f.cidade}
+                  onChange={(cidade) => setF((prev) => ({ ...prev, cidade }))} />
               </div>
             </div>
             <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">

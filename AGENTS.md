@@ -35,3 +35,4 @@
 - Bulk reconciliation uses the existing authenticated single-record sender sequentially, customers/products before sales, with per-item results and only eligible pending/error records — preserves duplicate safeguards and avoids parallel provider writes.
 - Brands: `partner_brands` is the registry (`products.brand_id`); DB triggers sync the `products.brand` text. Promos never stack: pricing.ts `promoFor` = first active match in list order.
 - Quotes/orders share `sales-order.server.ts`; approval claims the quote first.
+- Address forms share `AddressLocationFields.tsx` + `brazil-locations.ts` (state select storing UF, IBGE city combobox, ViaCEP→BrasilAPI lookup from the browser); Conta Azul rejects state names, so never add a free-text city/state field.

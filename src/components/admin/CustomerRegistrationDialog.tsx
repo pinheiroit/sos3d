@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { missingFiscalFields } from "@/lib/customer-fiscal";
+import { stateCode } from "@/lib/brazil-locations";
+import { CepStatusText, CitySelect, StateSelect, useCepLookup } from "@/components/AddressLocationFields";
 import { saveCustomer, type UnifiedCustomer } from "@/lib/admin.functions";
 
 export type CustomerForm = {
@@ -68,6 +71,20 @@ export function CustomerRegistrationDialog({ form, setForm }: {
   setForm: (form: CustomerForm | null) => void;
 }) {
   const queryClient = useQueryClient();
+  // Address lookups answer later than the keystroke: always merge into the newest form values.
+  const formRef = useRef(form);
+  formRef.current = form;
+  const patch = (change: (current: CustomerForm) => Partial<CustomerForm>) => {
+    const current = formRef.current;
+    if (!current) return;
+    const next = { ...current, ...change(current) };
+    formRef.current = next;
+    setForm(next);
+  };
+  const cep = useCepLookup((address) => patch((current) => ({
+    state: address.state, city: address.city,
+    street: address.street || current.street, neighborhood: address.neighborhood || current.neighborhood,
+  })));
   const saveCustomerMutation = useMutation({
     mutationFn: (values: CustomerForm) => saveCustomer({ data: values } as never),
     onSuccess: () => {
@@ -138,8 +155,11 @@ export function CustomerRegistrationDialog({ form, setForm }: {
                 <Input
                   className="mt-1"
                   value={form.zip}
-                  onChange={(e) => setForm({ ...form, zip: e.target.value })}
+                  inputMode="numeric"
+                  placeholder="00000-000"
+                  onChange={(e) => { setForm({ ...form, zip: e.target.value }); cep.lookup(e.target.value); }}
                 />
+                <CepStatusText status={cep.status} />
               </div>
               <div className="sm:col-span-2">
                 <Label>Endereço{form.requires_invoice ? '*' : ''}</Label>
@@ -170,19 +190,22 @@ export function CustomerRegistrationDialog({ form, setForm }: {
                 />
               </div>
               <div>
-                <Label>Cidade{form.requires_invoice ? '*' : ''}</Label>
-                <Input
+                <Label htmlFor="customer-state">Estado{form.requires_invoice ? '*' : ''}</Label>
+                <StateSelect
+                  id="customer-state"
                   className="mt-1"
-                  value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  value={form.state}
+                  onChange={(uf) => patch((current) => ({ state: uf, city: stateCode(current.state) === uf ? current.city : "" }))}
                 />
               </div>
               <div>
-                <Label>Estado{form.requires_invoice ? '*' : ''}</Label>
-                <Input
+                <Label htmlFor="customer-city">Cidade{form.requires_invoice ? '*' : ''}</Label>
+                <CitySelect
+                  id="customer-city"
                   className="mt-1"
-                  value={form.state}
-                  onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  state={form.state}
+                  value={form.city}
+                  onChange={(city) => patch(() => ({ city }))}
                 />
               </div>
               <div className="sm:col-span-2">
