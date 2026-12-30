@@ -1,9 +1,34 @@
 /** Pure mapping rules from a site order to the Conta Azul "Criar venda" payload. */
 import type { FiscalCustomer } from './customer-fiscal'
 
+const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+const STATES: Record<string, string> = {
+  ACRE: 'AC', ALAGOAS: 'AL', AMAPA: 'AP', AMAZONAS: 'AM', BAHIA: 'BA', CEARA: 'CE', 'DISTRITO FEDERAL': 'DF', 'ESPIRITO SANTO': 'ES', GOIAS: 'GO',
+  MARANHAO: 'MA', 'MATO GROSSO': 'MT', 'MATO GROSSO DO SUL': 'MS', 'MINAS GERAIS': 'MG', PARA: 'PA', PARAIBA: 'PB', PARANA: 'PR', PERNAMBUCO: 'PE',
+  PIAUI: 'PI', 'RIO DE JANEIRO': 'RJ', 'RIO GRANDE DO NORTE': 'RN', 'RIO GRANDE DO SUL': 'RS', RONDONIA: 'RO', RORAIMA: 'RR', 'SANTA CATARINA': 'SC',
+  'SAO PAULO': 'SP', SERGIPE: 'SE', TOCANTINS: 'TO',
+}
+const UFS = new Set(Object.values(STATES))
+
+/** Conta Azul only validates the city against a two-letter UF; registrations often hold the state name ("Acre"). */
+export function stateCode(state: string | null | undefined) {
+  const s = plain(state ?? '').toUpperCase()
+  if (UFS.has(s)) return s
+  return STATES[s] ?? null
+}
+
+/** City as Conta Azul expects it: no accents and no trailing UF ("Cruzeiro do Sul - AC" -> "Cruzeiro do Sul"). */
+export function cityName(city: string | null | undefined) {
+  const c = plain(city ?? '')
+  const m = /^(.*\S)\s*[-/,]\s*([A-Za-z]{2})$/.exec(c)
+  return m?.[1] && UFS.has((m[2] ?? '').toUpperCase()) ? m[1].trim() : c
+}
+
 export function customerAddresses(customer: FiscalCustomer) {
   if (!customer.street?.trim() || !customer.number?.trim() || !customer.neighborhood?.trim() || !customer.city?.trim() || !customer.state?.trim() || digits(customer.zip).length !== 8) return []
-  return [{ logradouro: customer.street, numero: customer.number, bairro: customer.neighborhood, cidade: customer.city, estado: customer.state, cep: digits(customer.zip), complemento: customer.complement || '', pais: 'Brasil' }]
+  const uf = stateCode(customer.state)
+  if (!uf) throw new Error(`Estado "${customer.state.trim()}" não reconhecido. Vá ao cadastro do cliente e informe a sigla do estado (ex.: AC).`)
+  return [{ logradouro: customer.street, numero: customer.number, bairro: customer.neighborhood, cidade: cityName(customer.city), estado: uf, cep: digits(customer.zip), complemento: customer.complement || '', pais: 'Brasil' }]
 }
 export type SaleSituation = 'EM_ANDAMENTO' | 'APROVADO'
 

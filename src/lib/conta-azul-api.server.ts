@@ -97,12 +97,14 @@ export async function ensureCustomer(db: Db, order: Order) {
   if (!found && email) found = (await api<People>(db, `/v1/pessoas?emails=${encodeURIComponent(email)}&tamanho_pagina=10`)).items?.[0]?.id
   if (!found) {
     const company = doc.length === 14
+    let enderecos: ReturnType<typeof customerAddresses>
+    try { enderecos = customerAddresses(fiscal) } catch (e) { throw new ContaAzulApiError(e instanceof Error ? e.message : 'Confira o estado no cadastro do cliente.') }
     const created = await api<{ id: string }>(db, '/v1/pessoas', { method: 'POST', body: {
       nome: order.customer_name.trim() || 'Cliente do site', tipo_pessoa: company ? 'Jurídica' : 'Física',
       ...(doc.length === 11 ? { cpf: formatDocument(doc) } : company ? { cnpj: formatDocument(doc) } : {}),
       ...(email ? { email } : {}),
       ...(digits(order.customer_phone) ? { telefone_celular: digits(order.customer_phone) } : {}),
-      ...(customerAddresses(fiscal).length ? { enderecos: customerAddresses(fiscal) } : {}),
+      ...(enderecos.length ? { enderecos } : {}),
       perfis: [{ tipo_perfil: 'Cliente' }], ativo: true,
     } })
     found = created.id
