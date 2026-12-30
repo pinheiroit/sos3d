@@ -27,7 +27,7 @@
 - Consignment dialogs disable controls while pending, subtract pending return reservations and clear lines when the partner changes.
 - Consignment prices (shipments and order exports) use normal catalog prices server-side, ignoring every order discount; clients never submit prices.
 - Conta Azul OAuth uses a POST server route with bearer-session and admin checks, a single server-only token row, and no token responses or raw OAuth error logs; this protects the workspace-owned financial account.
-- OAuth token requests use a serialized form body and manual redirects; this stays Worker-compatible and never forwards credentials to a redirect target, while transport logs contain only allowlisted error categories.
+- OAuth token requests use a serialized form body and manual redirects (Worker-compatible, no credentials to redirect targets); logs hold only allowlisted error categories.
 - Conta Azul authorization starts through an admin-only server function that stores a hashed, short-lived state in a server-only table bound to that administrator; the callback deletes it (single use) before exchanging the code — prevents login CSRF without depending on browser cookies across domains.
 - Never pass the global fetch unbound as a dependency (e.g. fetcher: fetch); wrap it in an arrow function — workerd throws Illegal invocation when fetch is called with another 'this', while Node tolerates it.
 - Conta Azul order sync runs only server-side (conta-azul-api.server.ts) with auto-refreshed tokens; each order is claimed in server-only conta_azul_order_sync before sending so it is never sent twice, customers/products are mapped once in conta_azul_links, and pure payload rules live in conta-azul-sales.ts (tested).
@@ -35,4 +35,4 @@
 - Bulk reconciliation uses the existing authenticated single-record sender sequentially, customers/products before sales, with per-item results and only eligible pending/error records — preserves duplicate safeguards and avoids parallel provider writes.
 - Brands: `partner_brands` is the registry (`products.brand_id`); DB triggers sync the `products.brand` text. Promos never stack: pricing.ts `promoFor` = first active match in list order.
 - Quotes/orders share `sales-order.server.ts`; approval claims the quote first.
-- Address forms share `AddressLocationFields.tsx` + `brazil-locations.ts` (state select storing UF, IBGE city combobox, ViaCEP→BrasilAPI lookup from the browser); Conta Azul rejects state names, so never add a free-text city/state field.
+- Address forms use AddressLocationFields (UF select, city list, CEP lookup); no free-text city/state.
